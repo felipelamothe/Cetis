@@ -1,0 +1,78 @@
+# ───────── Dependencias ─────────
+node_modules/
+.pnp.*
+.pnpm-store/
+
+# ───────── Entornos y secretos ─────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# ───────── Builds y cachés ─────────
+dist/
+build/
+out/
+.turbo/
+*.tsbuildinfo
+.eslintcache
+
+# Next.js
+.next/
+next-env.d.ts
+.vercel/
+
+# Service worker generado (PWA)
+apps/web/public/sw.js
+apps/web/public/sw.js.map
+apps/web/public/swe-worker-*.js
+
+# Prisma: cliente generado con `pnpm db:generate`
+apps/api/src/generated/
+
+# ───────── Tests ─────────
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.auth/
+playwright/.cache/
+
+# ───────── Docker y bases locales ─────────
+docker/data/
+docker-compose.override.yml
+
+# Backups y volcados: pueden tener datos personales de pacientes, nunca se versionan
+*.dump
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+backups/
+
+# ───────── Logs ─────────
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# ───────── Temporales ─────────
+tmp/
+.tmp/
+*.tmp
+
+# ───────── Sistema operativo ─────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ───────── Editores ─────────
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,1 +1,157 @@
 # Cetis
+
+Sistema de turnos y gestión para **Cetis – Centro Terapéutico de Intervención en Salud**: psicología, terapia ocupacional, fonoaudiología y psicopedagogía.
+
+Reemplaza la gestión por WhatsApp, llamadas y planillas con tres aplicaciones conectadas a la misma base:
+
+| Aplicación | Ruta | Para quién |
+|---|---|---|
+| **Web de reservas** | `/` | Pacientes y responsables: eligen profesional, ven horarios reales, reservan y cancelan |
+| **Agenda de profesionales** | `/pro` | Profesionales, desde el celular: su día, turnos fijos, asistencia, bloqueos |
+| **Panel** | `/admin` | Recepción y administración: todas las agendas, pacientes, salas, configuración |
+
+## Estado
+
+Está lista la **base técnica** (etapa 3, salvo autenticación y CI). Las pantallas del MVP todavía no están implementadas.
+
+| Funciona hoy | Falta |
+|---|---|
+| Monorepo, infraestructura local, lint, tests y build | Autenticación y permisos: es **lo próximo** (E3-05) |
+| Modelo de datos completo, con garantías contra turnos superpuestos | CI (E3-07) |
+| API con validación, errores uniformes, Swagger y un módulo de ejemplo (`specialties`) | Los demás módulos del backend |
+| Web con design tokens, navegación de las tres áreas e inicio conectado a la API | El resto de las pantallas: cada ruta indica qué ítem del backlog la resuelve |
+
+> `/pro` y `/admin` no piden contraseña todavía. No muestran datos, pero **no publicar el sitio antes de completar E3-05 y E3-06**.
+
+## Arquitectura en breve
+
+```mermaid
+flowchart LR
+  W["Next.js<br/>/ · /pro · /admin"] -->|REST /api/v1| A["NestJS<br/>monolito modular"]
+  A --> D[("PostgreSQL 16")]
+  A --> M["Correo"]
+```
+
+- Toda regla de negocio vive en el backend, y la base tiene la última palabra: dos personas no pueden reservar el mismo horario ni aunque toquen a la vez.
+- Los instantes se guardan en UTC. Las reglas semanales, en hora local del centro.
+- Los turnos fijos existen como filas reales con 12 semanas de anticipación, así la web los ve ocupados.
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Monorepo | pnpm workspaces, Turborepo, TypeScript |
+| Web | Next.js (App Router), React, Tailwind CSS, Radix / shadcn, TanStack Query, React Hook Form |
+| API | NestJS, Prisma, Passport + JWT, argon2id, `@nestjs/schedule`, Swagger |
+| Compartido | Zod (contratos), Luxon (fechas) |
+| Base y correo | PostgreSQL 16, Nodemailer + React Email, Mailpit en desarrollo |
+| Tests | Vitest, Supertest, Testcontainers, Playwright |
+
+## Levantarlo en tu máquina
+
+Necesitás **Node 22.12 o superior** (recomendado 24, el de `.nvmrc`), **pnpm** (`npm i -g pnpm`) y **Docker**.
+
+```bash
+git clone https://github.com/felipelamothe/Cetis.git
+cd Cetis
+
+cp .env.example .env     # 1. Variables de entorno: sirve tal cual para desarrollo
+pnpm install             # 2. Dependencias
+pnpm infra:up            # 3. PostgreSQL y Mailpit; espera a que estén listos
+pnpm db:migrate          # 4. Tablas y constraints
+pnpm db:seed             # 5. ADMIN, especialidades, salas, feriados y profesionales de ejemplo
+pnpm dev                 # 6. API y web, con recarga automática
+```
+
+| Qué | Dónde |
+|---|---|
+| Web | http://localhost:3000 |
+| Agenda de profesionales | http://localhost:3000/pro |
+| Panel | http://localhost:3000/admin |
+| API | http://localhost:4000/api/v1/health |
+| Swagger | http://localhost:4000/api/docs |
+| Correos enviados | http://localhost:8025 |
+| Explorar la base | `pnpm db:studio` |
+
+Funciona si el inicio muestra las cuatro especialidades: vienen de la base, a través de la API.
+
+### Si algo falla
+
+| Síntoma | Solución |
+|---|---|
+| `port is already allocated` (5432) | Ya tenés un Postgres corriendo. Apagalo, o cambiá el puerto en `docker/docker-compose.yml` y en `DATABASE_URL` |
+| "Variables de entorno inválidas" | Falta `.env` o una variable nueva. Comparalo con `.env.example` |
+| "No pudimos cargar las especialidades" | La API no está corriendo o no llega a la base. Probá `/api/v1/health` |
+| `Cannot find module '../generated/prisma'` | `pnpm db:generate` |
+| Prisma no puede bajar su motor | Descarga de `binaries.prisma.sh` la primera vez. Revisá proxy o firewall |
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` | API y web en desarrollo |
+| `pnpm check` | Lint, tipos, tests unitarios y formato. **Antes de cada commit** |
+| `pnpm test` | Tests unitarios |
+| `pnpm test:int` | Tests de integración. Levanta su propio Postgres con Docker |
+| `pnpm test:e2e` | Playwright, con la base migrada y con seed. La primera vez: `pnpm --filter @cetis/web exec playwright install chromium` |
+| `pnpm build` · `pnpm start` | Versión de producción |
+| `pnpm format` | Formatea el código |
+| `pnpm infra:up` · `infra:down` · `infra:logs` | PostgreSQL y Mailpit |
+| `pnpm db:migrate` | Aplica migraciones, o crea una si cambió el schema |
+| `pnpm db:reset` | **Borra la base**, la recrea y carga el seed |
+| `pnpm db:seed` · `db:generate` · `db:studio` · `db:deploy` | Ver [database.md](docs/database.md#6-trabajar-con-migraciones) |
+
+Para un solo paquete: `pnpm --filter @cetis/api test`.
+
+## Estructura
+
+```text
+apps/api          NestJS: módulos, Prisma, migraciones, seed
+apps/web          Next.js: web de pacientes, /pro y /admin
+packages/shared   Contratos Zod, enums, errores, políticas y fechas
+packages/config   ESLint, Prettier y tsconfig
+docker            PostgreSQL y Mailpit para desarrollo
+docs              Documentación
+```
+
+El árbol completo, con lo que existe y lo previsto, está en [architecture.md](docs/architecture.md#2-estructura-del-repositorio).
+
+## Documentación
+
+| Documento | Para qué |
+|---|---|
+| [docs/backlog.md](docs/backlog.md) | Qué sigue, con criterios de aceptación y decisiones pendientes |
+| [docs/architecture.md](docs/architecture.md) | Módulos, reglas R1–R13, disponibilidad, turnos fijos, API, seguridad |
+| [docs/database.md](docs/database.md) | Schema, constraints, migraciones, seed |
+| [docs/mockup.md](docs/mockup.md) | Cada pantalla, design tokens, textos, contratos |
+
+## Cómo trabajar
+
+1. Tomá un ítem del [backlog](docs/backlog.md) y creá una rama: `e4.2-01-calculo-horarios`.
+2. Si hay endpoint nuevo, empezá por su esquema en `packages/shared`.
+3. Copiá la estructura de `apps/api/src/modules/specialties`.
+4. Test de integración para cada regla que dependa de la base.
+5. `pnpm check` en verde y pull request.
+
+Convenciones: código en inglés, textos de interfaz y documentación en español. Fechas, solo con `packages/shared/src/time.ts`.
+
+## Glosario
+
+| Interfaz | Código |
+|---|---|
+| Turno | `Appointment` |
+| Turno fijo, serie | `RecurringAppointment` |
+| Paciente | `Patient` |
+| Responsable | `guardian*` |
+| Profesional | `Professional` |
+| Especialidad | `Specialty` |
+| Sala | `Room` |
+| Horario de atención | `AvailabilityRule` |
+| Bloqueo, vacaciones, ausencia | `AvailabilityException` |
+| Feriado | `Holiday` |
+| Pendiente · Confirmado · Atendido · Ausente · Cancelado | `PENDING` · `CONFIRMED` · `ATTENDED` · `ABSENT` · `CANCELLED` |
+| Auditoría | `AuditLog` |
+
+## Privacidad
+
+Que alguien se atienda en un centro terapéutico ya es información sensible. Este repositorio **nunca** lleva datos reales de pacientes: ni en tests, ni en el seed, ni en capturas, ni en issues. Tampoco secretos: van en `.env`, que no se versiona. Detalle en [architecture.md](docs/architecture.md#13-seguridad-y-privacidad).

@@ -1,0 +1,41 @@
+{
+  "name": "cetis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema de turnos y gestión para Cetis - Centro Terapéutico de Intervención en Salud",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:int": "turbo run test:int",
+    "test:e2e": "turbo run test:e2e",
+    "check": "turbo run lint typecheck test && pnpm format:check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "clean": "turbo run clean && rm -rf .turbo",
+    "infra:up": "docker compose -f docker/docker-compose.yml up -d --wait",
+    "infra:down": "docker compose -f docker/docker-compose.yml down",
+    "infra:logs": "docker compose -f docker/docker-compose.yml logs -f",
+    "db:generate": "pnpm --filter @cetis/api db:generate",
+    "db:migrate": "pnpm --filter @cetis/api db:migrate",
+    "db:deploy": "pnpm --filter @cetis/api db:deploy",
+    "db:seed": "turbo run db:seed",
+    "db:reset": "turbo run db:reset",
+    "db:studio": "pnpm --filter @cetis/api db:studio"
+  },
+  "devDependencies": {
+    "@cetis/config": "workspace:*",
+    "prettier": "catalog:",
+    "turbo": "^2.11.15"
+  },
+  "prettier": "@cetis/config/prettier"
+}

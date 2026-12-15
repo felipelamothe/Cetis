@@ -1,0 +1,38 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Versiones que comparten varios paquetes: se actualizan acá, una sola vez.
+catalog:
+  '@types/luxon': ^3.7.6
+  '@types/node': ^24.0.0
+  eslint: ^10.17.0
+  luxon: ^3.7.2
+  prettier: ^3.10.3
+  # TypeScript 7 todavía no es compatible con typescript-eslint ni con Nest CLI.
+  typescript: ~6.0.2
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+# pnpm bloquea los scripts de instalación salvo los de esta lista.
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@swc/core'
+  - argon2
+  - esbuild
+  - prisma
+  - sharp
+  - unrs-resolver
+
+# Opcionales de testcontainers y telemetría de una dependencia: no hacen falta.
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - cpu-features
+  - protobufjs
+  - ssh2
+
+# Los plugins de eslint-config-next funcionan con ESLint 10 pero todavía no lo declaran.
+peerDependencyRules:
+  allowedVersions:
+    eslint: '10'

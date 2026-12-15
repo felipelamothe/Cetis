@@ -1,0 +1,61 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": [".env", "pnpm-workspace.yaml"],
+  "globalEnv": ["NODE_ENV"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "db:generate"],
+      "env": ["NEXT_PUBLIC_*"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"]
+    },
+    "db:generate": {
+      "inputs": ["prisma/schema.prisma", "prisma.config.ts"],
+      "outputs": ["src/generated/**"],
+      "passThroughEnv": ["PRISMA_*", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"]
+    },
+    "db:seed": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "SEED_*", "PRISMA_*"]
+    },
+    "db:reset": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "SEED_*", "PRISMA_*"]
+    },
+    "dev": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "persistent": true
+    },
+    "start": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
+    },
+    "lint": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "test": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "test:int": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "passThroughEnv": ["TEST_DATABASE_URL", "PRISMA_*", "DOCKER_*", "TESTCONTAINERS_*"]
+    },
+    "test:e2e": {
+      "dependsOn": ["^build", "@cetis/api#db:generate"],
+      "cache": false,
+      "passThroughEnv": ["CI", "E2E_*", "PLAYWRIGHT_*"]
+    },
+    "clean": {
+      "cache": false
+    }
+  }
+}

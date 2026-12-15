@@ -1,0 +1,8 @@
+{
+  "extends": "@cetis/config/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src", "test", "*.config.*"]
+}

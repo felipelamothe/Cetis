@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+.next
+.turbo
+dist
+coverage
+playwright-report
+test-results
+next-env.d.ts
+apps/api/src/generated
+apps/api/prisma/migrations
+
+# Las tablas de la documentación se editan a mano
+*.md

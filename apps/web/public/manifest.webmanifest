@@ -1,0 +1,23 @@
+{
+  "name": "Cetis Profesionales",
+  "short_name": "Cetis",
+  "description": "Agenda de las profesionales de Cetis",
+  "lang": "es-AR",
+  "id": "/pro",
+  "start_url": "/pro",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF7F6",
+  "theme_color": "#F4505A",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

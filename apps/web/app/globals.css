@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/nunito';
+@import '@fontsource-variable/baloo-2';
+
+/*
+ * Design tokens de Cetis. Origen, uso y contraste de cada uno: docs/mockup.md
+ * Cada token genera sus utilidades: bg-coral, text-ink, border-line, rounded-card…
+ */
+@theme {
+  --font-sans: 'Nunito Variable', system-ui, sans-serif;
+  --font-display: 'Baloo 2 Variable', 'Nunito Variable', system-ui, sans-serif;
+
+  /* Marca. Sobre coral, texto blanco solo en tamaño grande (3,4:1). */
+  --color-coral: #f4505a;
+  --color-coral-logo: #ff4b56;
+  --color-coral-strong: #c7303c; /* botones con texto blanco: 5,4:1 */
+  --color-coral-dark: #a8242f; /* texto de acento y hover de botones */
+  --color-coral-soft: #fde3e2; /* fondos suaves: avatares, chips, ítem activo */
+  --color-coral-wash: #fef0f0; /* tarjeta seleccionada */
+
+  /* Neutros */
+  --color-ink: #2b1e20;
+  --color-muted: #6e5558;
+  --color-bg: #fff7f6;
+  --color-bg-admin: #faf4f4;
+  --color-surface: #ffffff;
+  --color-line: #f6dcdd; /* bordes decorativos */
+  --color-line-strong: #b98286; /* bordes que delimitan un control: 3:1 */
+
+  /* Estados: fondo + texto */
+  --color-success-soft: #e5f5eb;
+  --color-success: #1a623d;
+  --color-info-soft: #e2f0fd;
+  --color-info: #205ca4;
+  --color-warning-soft: #fff0d7;
+  --color-warning: #844502;
+  --color-neutral-soft: #eee5e6;
+  --color-neutral: #58484b;
+  --color-web-booking: #81b0e6; /* borde de "Reservó por la web" */
+
+  --radius-control: 0.875rem;
+  --radius-card: 1.125rem;
+  --radius-sheet: 1.75rem;
+
+  /* Altura de controles: 44 px mínimo, 52 px en /pro */
+  --spacing-touch: 2.75rem;
+  --spacing-touch-pro: 3.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-coral-dark);
+    outline-offset: 2px;
+  }
+
+  /* Sobre coral, el foco coral oscuro no se distingue. */
+  .on-coral :focus-visible {
+    outline-color: white;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

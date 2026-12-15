@@ -1,0 +1,372 @@
+// Cetis · modelo de datos
+//
+// Convenciones (detalle en docs/database.md):
+//  - Tablas y campos en inglés; textos de interfaz en español.
+//  - Todo instante es timestamptz en UTC. El `@db.Timestamptz(3)` no es opcional: sin él Prisma
+//    crea `timestamp` sin zona y las constraints de superposición no se pueden crear.
+//  - Las reglas semanales se guardan en minutos desde medianoche, hora local del centro.
+//  - Las constraints que Prisma no expresa están en la migración `constraints`.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+// La URL de conexión se define en prisma.config.ts.
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── Enums ─────────
+
+enum Role {
+  ADMIN
+  RECEPTION
+  PROFESSIONAL
+  PATIENT
+}
+
+enum Modality {
+  IN_PERSON
+  VIRTUAL
+}
+
+enum AppointmentStatus {
+  PENDING // requiere confirmación (si se usa ese flujo)
+  CONFIRMED
+  ATTENDED
+  ABSENT
+  CANCELLED
+}
+
+enum AppointmentSource {
+  WEB // lo reservó el paciente
+  PRO_APP // lo cargó la profesional
+  RECEPTION // lo cargó recepción
+  RECURRING // generado por una serie recurrente
+}
+
+enum ExceptionType {
+  BLOCK // bloqueo puntual (reunión, trámite)
+  VACATION
+  ABSENCE
+}
+
+enum GuardianRelationship {
+  MOTHER
+  FATHER
+  OTHER
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  PUSH
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum UserTokenType {
+  INVITE
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+// ───────── Usuarios ─────────
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique // siempre en minúsculas
+  passwordHash    String? // argon2id; null si todavía no aceptó la invitación
+  role            Role
+  firstName       String? // "Hola, Lucía"; para profesionales manda Professional
+  lastName        String?
+  isActive        Boolean   @default(true)
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  termsAcceptedAt DateTime? @db.Timestamptz(3) // consentimiento al registrarse (Ley 25.326)
+  lastLoginAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  professional  Professional?
+  patients      Patient[]      @relation("AccountPatients") // pacientes a cargo de esta cuenta
+  refreshTokens RefreshToken[]
+  tokens        UserToken[]
+  auditLogs     AuditLog[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // SHA-256 del token opaco
+  userAgent String?
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+/// Enlaces de un solo uso que viajan por correo.
+model UserToken {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      UserTokenType
+  tokenHash String        @unique // SHA-256; el token en claro solo existe en el correo
+  expiresAt DateTime      @db.Timestamptz(3)
+  usedAt    DateTime?     @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, type])
+}
+
+// ───────── Pacientes ─────────
+
+/// No guardar diagnósticos, notas clínicas ni historia clínica en el MVP.
+/// DNI: solo si el centro lo necesita (minimización de datos).
+model Patient {
+  id                   String                @id @default(cuid())
+  accountUserId        String? // cuenta que lo gestiona; null = cargado sin cuenta
+  accountUser          User?                 @relation("AccountPatients", fields: [accountUserId], references: [id])
+  firstName            String
+  lastName             String
+  birthDate            DateTime?             @db.Date
+  phone                String?
+  email                String?
+  guardianName         String? // responsable si es menor
+  guardianPhone        String?
+  guardianRelationship GuardianRelationship? // "Llamar a la mamá"
+  isActive             Boolean               @default(true)
+  createdById          String?
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+
+  appointments Appointment[]
+  recurrences  RecurringAppointment[]
+
+  @@index([lastName, firstName])
+  @@index([accountUserId])
+}
+
+// ───────── Profesionales y especialidades ─────────
+
+model Professional {
+  id                  String     @id @default(cuid())
+  userId              String     @unique
+  user                User       @relation(fields: [userId], references: [id])
+  firstName           String
+  lastName            String
+  title               String? // "Lic."
+  bio                 String?
+  photoUrl            String?
+  modalities          Modality[]
+  sessionMinutes      Int        @default(50)
+  infoForPatients     String?
+  canEditAvailability Boolean    @default(false)
+  isActive            Boolean    @default(true)
+  defaultRoomId       String?
+  defaultRoom         Room?      @relation(fields: [defaultRoomId], references: [id])
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(3)
+
+  specialties            ProfessionalSpecialty[]
+  availabilityRules      AvailabilityRule[]
+  availabilityExceptions AvailabilityException[]
+  appointments           Appointment[]
+  recurrences            RecurringAppointment[]
+}
+
+model Specialty {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  description String?
+  isActive    Boolean @default(true)
+
+  professionals ProfessionalSpecialty[]
+  appointments  Appointment[]
+  recurrences   RecurringAppointment[]
+}
+
+model ProfessionalSpecialty {
+  professionalId String
+  specialtyId    String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  specialty      Specialty    @relation(fields: [specialtyId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, specialtyId])
+}
+
+// ───────── Salas ─────────
+
+model Room {
+  id       String  @id @default(cuid())
+  name     String  @unique
+  isActive Boolean @default(true)
+
+  appointments  Appointment[]
+  recurrences   RecurringAppointment[]
+  professionals Professional[]
+  rules         AvailabilityRule[]
+}
+
+// ───────── Disponibilidad ─────────
+
+/// Los descansos se modelan como dos reglas el mismo día (09:00–13:00 y 14:00–18:00).
+model AvailabilityRule {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  weekday        Int // 1 = lunes … 7 = domingo (ISO)
+  startMinute    Int // 540 = 09:00 (hora local del centro)
+  endMinute      Int // 1020 = 17:00
+  roomId         String?
+  room           Room?        @relation(fields: [roomId], references: [id])
+  validFrom      DateTime     @db.Date
+  validTo        DateTime?    @db.Date // inclusive; null = sin vencimiento
+
+  @@index([professionalId, weekday])
+}
+
+model AvailabilityException {
+  id             String        @id @default(cuid())
+  professionalId String
+  professional   Professional  @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  type           ExceptionType
+  startsAt       DateTime      @db.Timestamptz(3)
+  endsAt         DateTime      @db.Timestamptz(3)
+  reason         String?
+  createdById    String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([professionalId, startsAt])
+}
+
+model Holiday {
+  date DateTime @id @db.Date
+  name String
+}
+
+// ───────── Turnos ─────────
+
+/// Turno fijo. Las sesiones concretas son filas de Appointment con source = RECURRING.
+model RecurringAppointment {
+  id              String       @id @default(cuid())
+  professionalId  String
+  professional    Professional @relation(fields: [professionalId], references: [id])
+  patientId       String
+  patient         Patient      @relation(fields: [patientId], references: [id])
+  specialtyId     String
+  specialty       Specialty    @relation(fields: [specialtyId], references: [id])
+  weekday         Int // ISO 1–7
+  startMinute     Int // hora local
+  durationMinutes Int
+  intervalWeeks   Int          @default(1) // 1 = semanal, 2 = quincenal
+  modality        Modality     @default(IN_PERSON)
+  roomId          String?
+  room            Room?        @relation(fields: [roomId], references: [id])
+  startDate       DateTime     @db.Date
+  endDate         DateTime?    @db.Date // inclusive; null = indefinida
+  generatedUntil  DateTime?    @db.Date // hasta dónde se materializaron instancias
+  isActive        Boolean      @default(true)
+  createdById     String?
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+
+  appointments Appointment[]
+
+  @@index([professionalId, isActive])
+}
+
+model Appointment {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  patientId      String
+  patient        Patient      @relation(fields: [patientId], references: [id])
+  specialtyId    String
+  specialty      Specialty    @relation(fields: [specialtyId], references: [id])
+  roomId         String? // null en sesiones virtuales
+  room           Room?        @relation(fields: [roomId], references: [id])
+
+  startsAt DateTime          @db.Timestamptz(3)
+  endsAt   DateTime          @db.Timestamptz(3)
+  modality Modality          @default(IN_PERSON)
+  status   AppointmentStatus @default(CONFIRMED)
+  source   AppointmentSource
+
+  recurringId String?
+  recurring   RecurringAppointment? @relation(fields: [recurringId], references: [id])
+
+  /// Reprogramar = cancelar + crear. El turno nuevo apunta al que reemplaza.
+  rescheduledFromId String?      @unique
+  rescheduledFrom   Appointment? @relation("Reschedule", fields: [rescheduledFromId], references: [id])
+  rescheduledTo     Appointment? @relation("Reschedule")
+
+  cancelledAt          DateTime? @db.Timestamptz(3)
+  cancelledById        String?
+  cancelReason         String?
+  attendanceMarkedAt   DateTime? @db.Timestamptz(3)
+  attendanceMarkedById String?
+
+  createdById String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  notifications NotificationLog[]
+
+  @@unique([recurringId, startsAt]) // evita generar dos veces la misma instancia
+  @@index([professionalId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([status, startsAt])
+}
+
+// ───────── Notificaciones, auditoría, configuración ─────────
+
+model NotificationLog {
+  id            String              @id @default(cuid())
+  appointmentId String?
+  appointment   Appointment?        @relation(fields: [appointmentId], references: [id])
+  channel       NotificationChannel
+  type          String // BOOKING_CONFIRMED, REMINDER, CANCELLED… (lista en packages/shared)
+  recipient     String
+  status        NotificationStatus  @default(QUEUED)
+  scheduledFor  DateTime?           @db.Timestamptz(3)
+  sentAt        DateTime?           @db.Timestamptz(3)
+  providerId    String?
+  error         String?
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+
+  @@unique([appointmentId, type, channel]) // idempotencia: un recordatorio por turno
+  @@index([status, scheduledFor])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String? // null = sistema (cron)
+  actor       User?    @relation(fields: [actorUserId], references: [id])
+  action      String // APPOINTMENT_CREATED, APPOINTMENT_CANCELLED, USER_ROLE_CHANGED…
+  entity      String
+  entityId    String
+  before      Json?
+  after       Json?
+  ip          String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+/// Claves y valores por defecto en packages/shared/src/settings.ts
+model Setting {
+  key   String @id // "cancellation.minHours", "booking.minLeadMinutes"…
+  value Json
+}

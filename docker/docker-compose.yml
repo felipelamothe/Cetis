@@ -1,0 +1,50 @@
+# Infraestructura de desarrollo: PostgreSQL 16 + Mailpit.
+#   pnpm infra:up     levanta y espera a que ambos estén sanos
+#   pnpm infra:down   apaga (los datos quedan en los volúmenes)
+#
+# Los puertos se publican solo en 127.0.0.1: nadie más en tu red puede conectarse.
+name: cetis
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cetis
+      POSTGRES_PASSWORD: cetis
+      POSTGRES_DB: cetis
+      # Servidor en UTC. La zona del centro la maneja la aplicación, nunca la base.
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cetis -d cetis']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.29
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 1000
+    ports:
+      - '127.0.0.1:1025:1025' # SMTP
+      - '127.0.0.1:8025:8025' # Bandeja web: http://localhost:8025
+    volumes:
+      - mailpit:/data
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  pgdata:
+  mailpit:

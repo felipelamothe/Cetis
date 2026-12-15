@@ -1,0 +1,10 @@
+{
+  "extends": "@cetis/config/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "include": ["src", "test", "prisma", "*.config.*"]
+}
