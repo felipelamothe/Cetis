@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Solo lectura: verificar el código no necesita más permisos.
+permissions:
+  contents: read
+
+# Un push nuevo cancela la corrida anterior del mismo PR. En main corren todas.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  # Este nombre es el que se exige en la protección de main.
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Toma la versión de pnpm de "packageManager" en package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Falla si pnpm-lock.yaml no coincide con los package.json.
+      - name: Dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, tipos, tests unitarios y formato
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+
+      # Levanta su propio PostgreSQL 16 con Testcontainers y aplica todas las migraciones.
+      - name: Tests de integración
+        run: pnpm test:int
