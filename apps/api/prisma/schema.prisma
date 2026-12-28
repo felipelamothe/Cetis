@@ -22,8 +22,7 @@ datasource db {
 // ───────── Enums ─────────
 
 enum Role {
-  ADMIN
-  RECEPTION
+  ADMIN // todo el centro; si además atiende, tiene también su perfil Professional
   PROFESSIONAL
   PATIENT
 }
@@ -34,7 +33,7 @@ enum Modality {
 }
 
 enum AppointmentStatus {
-  PENDING // requiere confirmación (si se usa ese flujo)
+  PENDING // falta que la profesional lo acepte (reserva web o turno fijo en feriado)
   CONFIRMED
   ATTENDED
   ABSENT
@@ -44,8 +43,32 @@ enum AppointmentStatus {
 enum AppointmentSource {
   WEB // lo reservó el paciente
   PRO_APP // lo cargó la profesional
-  RECEPTION // lo cargó recepción
+  ADMIN // lo cargó un admin desde el panel
   RECURRING // generado por una serie recurrente
+}
+
+enum AppointmentKind {
+  SESSION
+  INTERVIEW // primera entrevista
+}
+
+/// Cómo se canceló. Solo PATIENT puede generar un cargo.
+enum CancellationKind {
+  PATIENT // lo pidió el paciente o su responsable
+  CENTER // lo canceló la profesional o el centro
+  REJECTED // la profesional no aceptó la reserva web
+  EXPIRED // la profesional no respondió a tiempo
+}
+
+/// Por qué se debe una sesión que no ocurrió. El cobro en sí está fuera del MVP.
+enum ChargeReason {
+  LATE_CANCELLATION
+  NO_SHOW
+}
+
+enum WorkshopKind {
+  WORKSHOP // taller
+  COURSE // curso
 }
 
 enum ExceptionType {
@@ -131,7 +154,10 @@ model UserToken {
 // ───────── Pacientes ─────────
 
 /// No guardar diagnósticos, notas clínicas ni historia clínica en el MVP.
-/// DNI: solo si el centro lo necesita (minimización de datos).
+///
+/// DNI, obra social y motivo de derivación los pidió el centro (D-10). `referralReason` es un dato
+/// de salud: nunca va en listados, correos, logs ni auditoría (docs/architecture.md, sección 13).
+/// Todos admiten nulo por el alta rápida de /pro; para reservar por la web son obligatorios.
 model Patient {
   id                   String                @id @default(cuid())
   accountUserId        String? // cuenta que lo gestiona; null = cargado sin cuenta
@@ -139,6 +165,9 @@ model Patient {
   firstName            String
   lastName             String
   birthDate            DateTime?             @db.Date
+  documentNumber       String? // DNI, solo dígitos. Sin @unique: rechazar un repetido revelaría que ya es paciente
+  healthInsurance      String? // obra social o prepaga; "Particular" si no tiene
+  referralReason       String? // motivo de derivación
   phone                String?
   email                String?
   guardianName         String? // responsable si es menor
@@ -154,6 +183,7 @@ model Patient {
 
   @@index([lastName, firstName])
   @@index([accountUserId])
+  @@index([documentNumber])
 }
 
 // ───────── Profesionales y especialidades ─────────
@@ -168,9 +198,16 @@ model Professional {
   bio                 String?
   photoUrl            String?
   modalities          Modality[]
-  sessionMinutes      Int        @default(50)
+  sessionMinutes      Int        @default(45) // dentro del rango de su especialidad
+  slotStepMinutes     Int? // cada cuánto empieza un horario; null = booking.slotStepMinutes
+  minAge              Int? // años cumplidos, inclusive; null = sin mínimo
+  maxAge              Int? // años cumplidos, inclusive; 3 = hasta el día antes de cumplir 4
+  worksHolidays       Boolean    @default(false)
+  acceptsInsurance    Boolean    @default(false) // trabaja con obra social
+  insuranceInfo       String? // con cuáles, en palabras
   infoForPatients     String?
-  canEditAvailability Boolean    @default(false)
+  contactPhone        String? // WhatsApp para sus pacientes; nunca en el perfil público
+  canEditAvailability Boolean    @default(true) // cada profesional maneja sus horarios
   isActive            Boolean    @default(true)
   defaultRoomId       String?
   defaultRoom         Room?      @relation(fields: [defaultRoomId], references: [id])
@@ -190,6 +227,10 @@ model Specialty {
   slug        String  @unique
   description String?
   isActive    Boolean @default(true)
+
+  minSessionMinutes Int @default(45)
+  maxSessionMinutes Int @default(60)
+  interviewMinutes  Int @default(60) // primera entrevista
 
   professionals ProfessionalSpecialty[]
   appointments  Appointment[]
@@ -230,6 +271,7 @@ model AvailabilityRule {
   endMinute      Int // 1020 = 17:00
   roomId         String?
   room           Room?        @relation(fields: [roomId], references: [id])
+  onlineBooking  Boolean      @default(true) // false = se ve en /pro pero no se ofrece en la web
   validFrom      DateTime     @db.Date
   validTo        DateTime?    @db.Date // inclusive; null = sin vencimiento
 
@@ -299,8 +341,9 @@ model Appointment {
 
   startsAt DateTime          @db.Timestamptz(3)
   endsAt   DateTime          @db.Timestamptz(3)
+  kind     AppointmentKind   @default(SESSION)
   modality Modality          @default(IN_PERSON)
-  status   AppointmentStatus @default(CONFIRMED)
+  status   AppointmentStatus @default(CONFIRMED) // las reservas web se crean en PENDING (R14)
   source   AppointmentSource
 
   recurringId String?
@@ -311,11 +354,15 @@ model Appointment {
   rescheduledFrom   Appointment? @relation("Reschedule", fields: [rescheduledFromId], references: [id])
   rescheduledTo     Appointment? @relation("Reschedule")
 
-  cancelledAt          DateTime? @db.Timestamptz(3)
+  confirmedAt          DateTime?         @db.Timestamptz(3) // cuándo se aceptó un PENDING
+  confirmedById        String?
+  cancelledAt          DateTime?         @db.Timestamptz(3)
   cancelledById        String?
+  cancellationKind     CancellationKind?
   cancelReason         String?
-  attendanceMarkedAt   DateTime? @db.Timestamptz(3)
+  attendanceMarkedAt   DateTime?         @db.Timestamptz(3)
   attendanceMarkedById String?
+  chargeReason         ChargeReason? // null = no se debe nada (R15)
 
   createdById String?
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -327,6 +374,26 @@ model Appointment {
   @@index([professionalId, startsAt])
   @@index([patientId, startsAt])
   @@index([status, startsAt])
+}
+
+// ───────── Talleres y cursos ─────────
+
+/// Cartelera pública. No maneja inscripciones ni ocupa la sala en la agenda.
+model Workshop {
+  id           String       @id @default(cuid())
+  kind         WorkshopKind @default(WORKSHOP)
+  title        String
+  description  String
+  audience     String? // "Niños de 6 a 10 años"
+  scheduleText String? // "Miércoles de 18 a 19:30"
+  modality     Modality     @default(IN_PERSON)
+  startDate    DateTime?    @db.Date
+  endDate      DateTime?    @db.Date // último día, inclusive; null = sin fecha de fin
+  isPublished  Boolean      @default(false)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@index([isPublished, endDate])
 }
 
 // ───────── Notificaciones, auditoría, configuración ─────────

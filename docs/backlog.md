@@ -7,11 +7,11 @@ Etapas 1 a 7 del documento técnico, con el detalle puesto en el MVP (etapa 4).
 - **Estado:** ✅ hecho · 🟡 empezado · ⬜ pendiente.
 - **Tamaño:** S (hasta un día), M (dos o tres días), L (una semana). Es una estimación relativa para ordenar, no un compromiso.
 - **Orden:** cada bloque deja algo usable antes de pasar al siguiente.
-- Los códigos W, P y A son pantallas de [mockup.md](mockup.md). R1 a R13 son las reglas de [architecture.md](architecture.md#4-reglas-de-negocio-r1r13).
+- Los códigos W, P y A son pantallas de [mockup.md](mockup.md). R1 a R18 son las reglas de [architecture.md](architecture.md#4-reglas-de-negocio-r1r18).
 
 | Etapa | Objetivo | Estado |
 |---|---|---|
-| [1 · Relevamiento](#etapa-1--relevamiento) | Datos y políticas reales del centro | ⬜ |
+| [1 · Relevamiento](#etapa-1--relevamiento) | Datos y políticas reales del centro | 🟡 |
 | [2 · Diseño](#etapa-2--diseño) | Prototipo validado con profesionales | 🟡 |
 | [3 · Base técnica](#etapa-3--base-técnica) | Repositorio listo, autenticación | 🟡 |
 | [4 · MVP](#etapa-4--mvp) | Las tres aplicaciones funcionando | ⬜ |
@@ -21,24 +21,55 @@ Etapas 1 a 7 del documento técnico, con el detalle puesto en el MVP (etapa 4).
 
 ---
 
+## Decisiones cerradas
+
+Respuestas del centro al relevamiento de diciembre de 2026. Ya están en el modelo de datos, las políticas y los contratos, salvo lo que se indica.
+
+| # | Tema | Qué respondió el centro | Cómo quedó |
+|---|---|---|---|
+| D-02 | Aprobación de reservas | Aparece pendiente y la profesional la acepta o no | Toda reserva web nace en `PENDING` y ocupa el horario (R14). Pantallas en E4.4-08 |
+| D-03 | Feriados | Se atienden según la profesional. Si un turno fijo cae en feriado, se habla con el paciente | `Professional.worksHolidays` (R13). La fecha se crea en `PENDING`, "a confirmar" |
+| D-04 | Duración | Fonoaudiología 30 a 45 min. TO 45, con entrevista de 1 h. El resto, 45 a 60 | Rango por especialidad; cada profesional elige su duración y cada cuánto empieza un horario. Se puede ajustar por turno |
+| D-05 | Límite de turnos | No hay | `booking.maxUpcomingPerPatient` sin valor (R7) |
+| D-06 | Paciente nuevo | Puede reservar online si completa sus datos. Hay primeras entrevistas, virtuales | R17 y `AppointmentKind.INTERVIEW` |
+| D-08 | Cancelación tardía y faltas | Con menos de 24 h se abona. Si falta, también | `Appointment.chargeReason` (R15). Registra que se debe; no cobra |
+| D-10 | Datos del paciente | Motivo de derivación, nacimiento, DNI, obra social, nombre y apellido, y adulto referente si es menor | Obligatorios en la web (R17), opcionales en el alta rápida. **Falta la validación legal, E1-05** |
+| D-13 | Anticipación para reservar | Como máximo 48 h antes. No se puede sacar turno para el mismo día | `booking.minLeadMinutes` en 48 h (R2) |
+| D-14 | Solicitud sin respuesta | Se da por cancelada. No se abona | Se cancela sola con `EXPIRED` y libera el horario (R14). Tarea en E4.3-10; el plazo exacto es D-19 |
+| D-15 | WhatsApp | Alcanza con un botón que abre WhatsApp con el turno | `whatsappUrl()` y `appointmentMessage()` ✅. Botones en E4.7-05 |
+| D-16 | Quién ve el motivo de derivación | Las profesionales y el admin | La profesional, el de sus pacientes; ADMIN, todos |
+| D-17 | Dos profesionales en una sala | No, una sola por sala | Ya lo garantiza `appointment_no_overlap_room` ✅ |
+
+Además:
+
+- **Áreas y profesionales (14):** Psicología 5, Terapia ocupacional 3, Fonoaudiología 2, Psicopedagogía 2, Musicoterapia 1, Rehabilitación visual 1.
+- **Salas (5):** una fija para Terapia ocupacional, Psicología, Fonoaudiología y Psicopedagogía, y un Multiespacio para el resto y los talleres. Abre a las 7, aproximadamente.
+- **No hay recepción.** Las profesionales manejan todo, con un admin. El documento técnico y los bocetos suponían ese rol: se eliminó del sistema.
+- **Edades:** cada profesional define qué edades atiende (R16).
+- **Frecuencia:** semanal, quincenal o más de una vez por semana.
+- **Horarios:** cada profesional maneja los suyos, sus pacientes y qué publica en la web (R18).
+- **Celulares:** iPhone y Android. La PWA cubre los dos sin pasar por las tiendas.
+- **Obra social:** depende de la profesional; figura en su perfil.
+- **Talleres y cursos:** sección propia en la web ✅.
+- **Más adelante:** cobro de sesiones online. Ver [Después del MVP](#después-del-mvp).
+
+---
+
 ## Decisiones pendientes
 
 Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. Conviene cerrarlas antes del bloque indicado.
 
 | # | Pregunta | Por defecto | Quién | Antes de |
 |---|---|---|---|---|
-| D-01 | El boceto pone "Confirmar reserva" en el paso 2 de 3. ¿Cuál es el paso 3? | Paso 2 dice "Continuar"; el 3 elige paciente, muestra el resumen y confirma | Diseño | E4.6 |
-| D-02 | ¿La reserva web se confirma sola o la aprueba la profesional (`PENDING`)? | Se confirma sola | Centro | E4.3 |
-| D-03 | ¿Se atiende en feriados? ¿Los turnos fijos se saltean? | Sin reserva online; los fijos se saltean y se avisa | Centro | E4.5 |
-| D-04 | ¿Todas las sesiones empiezan en punto? ¿El intervalo varía por profesional? | 60 minutos para todas | Centro | E4.2 |
-| D-05 | ¿Máximo de turnos futuros por paciente en la web (R7)? | 4 | Centro | E4.6 |
-| D-06 | ¿Un paciente nuevo reserva directo o pasa por admisión? | Reserva directo | Centro | E4.6 |
+| D-01 | El boceto pone "Confirmar reserva" en el paso 2 de 3. ¿Cuál es el paso 3? | Paso 2 dice "Continuar"; el 3 elige paciente, muestra el resumen y envía la solicitud | Diseño | E4.6 |
 | D-07 | ¿Ampliar la ventana del recordatorio para recuperar los atrasados? | Ventana del documento: 23 h 45 a 24 h. **Recomendado: 20 h a 24 h** | Desarrollo | E4.7 |
-| D-08 | "Cancelación sin cargo": ¿se cobra la cancelación tardía? | No se menciona el cobro | Centro | E4.6 |
 | D-09 | ¿Estadísticas entra en el MVP? Está en el boceto, pero los reportes están fuera de alcance | No. El ítem del menú se oculta al lanzar | Centro | E4.8 |
-| D-10 | ¿Qué datos del paciente se necesitan de verdad? ¿DNI, obra social? | Solo nombre, contacto, nacimiento y responsable | Centro + legal | E4.4 |
 | D-11 | Al "dejar de repetir", ¿el turno de hoy se mantiene? | Sí. La serie termina desde la semana siguiente | Centro | E4.5 |
 | D-12 | Qué dato es "reasignados" en el dashboard | Cancelados que se reprogramaron | Centro | E4.8 |
+| D-18 | Reprogramar con menos de 24 h, ¿se abona? | No genera cargo, y lo hace la profesional | Centro | E4.3 |
+| D-19 | ¿Con cuánta anticipación se cancela una solicitud sin respuesta? | 24 h antes del turno (`booking.requestExpiryHours`): el paciente se entera el día anterior | Centro | E4.3 |
+| D-20 | ¿A qué WhatsApp escribe el paciente: al de cada profesional o a uno del centro? | Al de cada profesional, si lo carga. Lo ven solo sus pacientes | Centro | E4.7 |
+| D-21 | ¿Las profesionales ven las agendas de las demás o el panel completo? | No: cada una maneja lo suyo, y el panel es de ADMIN. Una profesional puede ser también ADMIN | Centro | E4.8 |
 
 ---
 
@@ -46,21 +77,17 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 
 | ID | Tarea | Resultado esperado |
 |---|---|---|
-| E1-01 ⬜ | Reunión con el centro | Respuestas a las preguntas de abajo |
-| E1-02 ⬜ | Lista real de profesionales, especialidades, horarios y salas | Planilla lista para cargar en E6-01 |
-| E1-03 ⬜ | Políticas: cancelación, anticipación, horizonte, límite de turnos | D-02 a D-06 cerradas |
+| E1-01 ✅ | Reunión con el centro | [Decisiones cerradas](#decisiones-cerradas) |
+| E1-02 🟡 | Lista real de profesionales, especialidades, horarios y salas | Especialidades, cantidades y salas ✅. Faltan nombres, horarios, edades y obras sociales de cada una, para cargar en E6-01 |
+| E1-03 ✅ | Políticas: cancelación, anticipación, límite de turnos, feriados | D-02 a D-06 y D-08 cerradas |
 | E1-04 ⬜ | Pacientes fijos por profesional, aproximado | Dimensión de la carga inicial |
-| E1-05 ⬜ | Asesoramiento legal sobre datos personales | Consentimiento, inscripción ante la AAIP, dónde se alojan los datos |
+| E1-05 ⬜ | Asesoramiento legal sobre datos personales | Consentimiento, inscripción ante la AAIP, dónde se alojan los datos. **Más urgente que antes:** ahora se guardan DNI, obra social y motivo de derivación, que es un dato de salud |
 
-**Preguntas para la reunión**
+**Quedó sin responder**
 
-- **Organización.** ¿Cuántas profesionales por especialidad? ¿Presencial, virtual o ambas? ¿Cuántas salas, fijas o rotativas? ¿Horario del centro?
-- **Turnos.** ¿Duración por especialidad? ¿Primera vez con otra duración? ¿Turnos quincenales? ¿Cada profesional decide qué horarios publica en la web y cuáles reserva para fijos?
-- **Políticas.** ¿Qué pasa si alguien falta sin avisar?
-- **Pacientes.** ¿Qué porcentaje son menores? ¿Quién suele sacar los turnos?
-- **Profesionales.** ¿Android o iPhone? ¿Quién configura sus horarios, ellas o recepción?
-- **Comunicación.** ¿Correo o WhatsApp? ¿Tienen dominio y correo institucional?
-- **Futuro.** ¿Cobro online? ¿Obras sociales?
+- ¿Qué porcentaje de pacientes son menores? ¿Quién suele sacar los turnos?
+- ¿Cuántos pacientes fijos tiene cada profesional? (E1-04)
+- ¿Con qué obras sociales trabaja cada una?
 
 ---
 
@@ -69,10 +96,10 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 | ID | Tarea | Criterio de aceptación |
 |---|---|---|
 | E2-01 🟡 | Relevar los bocetos | Pantallas, tokens e inconsistencias en [mockup.md](mockup.md) ✅. Falta corregir el prototipo |
-| E2-02 ⬜ | Diseñar las pantallas sin boceto | W5 a W9, P4 a P7 y A2 a A11 tienen diseño o referencia acordada |
+| E2-02 ⬜ | Diseñar las pantallas sin boceto | W5 a W10, P4 a P8 y A2 a A12 tienen diseño o referencia acordada |
 | E2-03 ⬜ | Prueba de usabilidad con una o dos profesionales | Sin ayuda: agendan a un paciente fijo, marcan asistencia y cancelan una semana |
 | E2-04 ⬜ | Isotipo en SVG | Reemplaza los íconos provisorios de `apps/web/public/icons` y `app/icon.png` |
-| E2-05 🟡 | Cerrar modelo y contratos | Schema y contratos principales ✅. Falta validarlos con las respuestas de E1 |
+| E2-05 🟡 | Cerrar modelo y contratos | Schema y contratos ✅, ajustados a las respuestas de E1. Queda abierto lo de D-18 a D-21 |
 
 ---
 
@@ -105,7 +132,7 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 
 - [ ] Con una sesión vigente, abrir `/pro` después de 20 días no pide contraseña.
 - [ ] Después de ingresar se vuelve a la página que se quería ver.
-- [ ] Cada rol cae en su área: paciente en `/`, profesional en `/pro`, recepción y ADMIN en `/admin`.
+- [ ] Cada rol cae en su área: paciente en `/`, profesional en `/pro`, ADMIN en `/admin`. Un ADMIN que también atiende pasa de `/admin` a `/pro` sin volver a ingresar.
 - [ ] Registrarse exige aceptar términos y privacidad, con la casilla sin marcar de entrada.
 
 ### E3-07 · CI
@@ -125,17 +152,21 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 | ID | Historia | Pantalla | Tamaño |
 |---|---|---|---|
 | E4.1-01 | Como ADMIN, gestiono especialidades | A6 | S |
-| E4.1-02 | Como recepción, gestiono salas | A7 | S |
+| E4.1-02 | Como ADMIN, gestiono salas | A7 | S |
 | E4.1-03 | Como ADMIN, creo una profesional y le llega la invitación | A5 | M |
 | E4.1-04 | Como ADMIN, configuro sus horarios de atención | A5 | M |
 | E4.1-05 | Como ADMIN, gestiono usuarios y roles | A9 | S |
 | E4.1-06 | Como ADMIN, edito políticas y feriados | A10 | S |
+| E4.1-07 | Como ADMIN, cargo y publico talleres y cursos | A12 | S |
 
 - [ ] Crear una profesional crea su usuario, sin contraseña, y envía el correo. Si el correo falla, la profesional queda creada y se puede reenviar.
 - [ ] Los horarios se guardan como grilla completa. Dos franjas superpuestas el mismo día se rechazan con un mensaje claro.
 - [ ] Cambiar horarios **no toca** los turnos ya agendados. Los que quedan fuera se listan.
 - [ ] Desactivar una profesional muestra sus turnos futuros y obliga a decidir: reasignar o cancelar (R12).
 - [ ] Nadie puede quitarse su propio rol ADMIN ni desactivar al último.
+- [ ] La duración de una profesional queda dentro del rango de su especialidad.
+- [ ] Se configuran edades que atiende, feriados y obra social. Una edad mínima mayor que la máxima se rechaza.
+- [ ] Un taller sin publicar no aparece en la web, y uno terminado deja de aparecer al día siguiente ✅ (`http.spec.ts`).
 - [ ] Una política inválida (reserva web más allá de los turnos fijos) se rechaza explicando por qué.
 
 ### E4.2 · Motor de disponibilidad
@@ -152,8 +183,11 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 - [ ] Con franjas 9–13 y 14–18 no hay horario a las 13:00.
 - [ ] Un bloqueo de 10:30 a 11:15 ocupa los horarios de 10:00 y de 11:00.
 - [ ] Un turno que termina 10:50 no ocupa uno que empieza 10:50.
-- [ ] Un horario que empieza en 1 h 59 min no se ofrece; en 2 h, sí (R2). Límite equivalente para el día 60 (R3).
-- [ ] Un feriado no ofrece horarios en la web (R13), y en `/pro` sí, con el nombre del feriado.
+- [ ] Una fonoaudióloga con sesiones y paso de 30 minutos, de 9 a 11: cuatro horarios.
+- [ ] Una entrevista de 60 minutos no se ofrece donde solo entra una sesión de 45.
+- [ ] Una franja con `onlineBooking = false` no se ofrece en la web y se ve en `/pro` (R18).
+- [ ] Un horario que empieza en 47 h 59 min no se ofrece; en 48 h, sí (R2). Límite equivalente para el día 60 (R3).
+- [ ] En un feriado, la web ofrece horarios solo si la profesional atiende feriados (R13). En `/pro` se ven siempre, con el nombre del feriado.
 - [ ] Una regla con `validTo` de hoy rige hoy y no mañana.
 - [ ] Si otra profesional ocupa la sala, el horario figura ocupado para sesiones presenciales y libre para virtuales.
 - [ ] Los resultados son iguales con el servidor en UTC y en otra zona horaria.
@@ -171,10 +205,24 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 | E4.3-04 | Marcar asistencia, con R9 y R10 | S |
 | E4.3-05 | Reglas por paciente: R6 y R7 | S |
 | E4.3-06 | Auditoría y su consulta (A11) | M |
+| E4.3-07 | Aceptar o rechazar una reserva web, con R14 | S |
+| E4.3-08 | Registrar lo que se debe por faltas y cancelaciones tardías, con R15 | S |
+| E4.3-09 | Edad y datos completos: R16 y R17 | S |
+| E4.3-10 | Cancelar solas las solicitudes sin respuesta, con R14 | S |
 
 - [ ] Dos reservas simultáneas del mismo horario: una responde 201 y la otra 409 `SLOT_TAKEN`.
 - [ ] Dos reservas simultáneas del mismo paciente, con profesionales distintas y a la misma hora: una sola prospera.
-- [ ] El paciente cancela a 24 h 01 min y no puede a 23 h 59 min. Recepción puede siempre.
+- [ ] Una reserva web nace en `PENDING`, y ese horario deja de ofrecerse.
+- [ ] Aceptar una solicitud ya cancelada por el paciente responde `INVALID_TRANSITION`.
+- [ ] Rechazar libera el horario, no genera cargo y no cuenta como cancelación del paciente.
+- [ ] El paciente cancela a 24 h 01 min y no puede a 23 h 59 min. La profesional puede siempre.
+- [ ] Si la profesional cancela a pedido del paciente a 23 h 59 min, queda `LATE_CANCELLATION`; si cancela ella, no se debe nada. La regla está ✅ (`rules.spec.ts`); falta el endpoint.
+- [ ] Una solicitud sin respuesta se cancela 24 h antes del turno, libera el horario y no genera cargo. Un turno fijo pendiente por feriado no vence. La regla está ✅ (`rules.spec.ts`); falta la tarea programada.
+- [ ] Aceptar una solicitud vencida responde `INVALID_TRANSITION`, aunque la tarea todavía no haya corrido.
+- [ ] Marcar "No vino" deja `NO_SHOW`. Corregirlo a "Vino" lo borra.
+- [ ] Un paciente de 4 años no puede reservar con quien atiende de 0 a 3: `PATIENT_AGE_NOT_ACCEPTED`. La edad se mide a la fecha del turno.
+- [ ] Con la ficha incompleta responde `PATIENT_DATA_INCOMPLETE` y dice qué falta.
+- [ ] La profesional y ADMIN pueden agendar sin las restricciones de edad, datos y anticipación.
 - [ ] Reprogramar a un horario ocupado deja el turno original intacto.
 - [ ] Reprogramar de 14:00 a 14:30 no choca consigo mismo.
 - [ ] Marcar asistencia un minuto antes del inicio responde `ATTENDANCE_TOO_EARLY`.
@@ -194,8 +242,13 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 | E4.4-05 | Bloqueo un horario, un día o mis vacaciones | P5 | M |
 | E4.4-06 | Veo la semana | P6 | S |
 | E4.4-07 | Instalo la app en mi celular | — | S |
+| E4.4-08 | Acepto o rechazo las reservas de la web | P8, P3 | M |
+| E4.4-09 | Configuro mis horarios y cuáles se publican en la web | P7 | M |
 
 - [ ] Agendar a un paciente conocido lleva tres toques desde la agenda: horario, paciente, guardar.
+- [ ] Una solicitud nueva se ve al abrir la app, sin buscarla, y se acepta en un toque.
+- [ ] Cada profesional edita solo sus horarios. Cambiar qué se publica no toca los turnos ya agendados.
+- [ ] El motivo de derivación se ve en la ficha del paciente, nunca en la agenda ni en los listados.
 - [ ] Ningún texto mide menos de 16 px ni ningún botón menos de 52 px.
 - [ ] Con letra del sistema al 200 % se puede completar P1, P2 y P3.
 - [ ] Una profesional no accede a turnos, series ni pacientes de otra: responde 404.
@@ -211,16 +264,17 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 
 | ID | Historia | Pantalla | Tamaño |
 |---|---|---|---|
-| E4.5-01 | Agendo a un paciente todas las semanas | P2 | M |
+| E4.5-01 | Agendo a un paciente todas las semanas o cada 15 días | P2 | M |
 | E4.5-02 | El sistema extiende las series cada noche | — | M |
 | E4.5-03 | Cancelo solo esta semana | P3 | S |
 | E4.5-04 | Cambio día u horario: esta vez o de acá en adelante | P3 | L |
 | E4.5-05 | Dejo de repetir un turno | P3 | S |
-| E4.5-06 | Recepción gestiona turnos fijos | A3 | M |
+| E4.5-06 | ADMIN gestiona turnos fijos de cualquier profesional | A3 | M |
 
 - [ ] Crear "Felipe, martes 14:00" genera 12 turnos, y esos horarios dejan de ofrecerse en la web.
 - [ ] Con una fecha ocupada se crean las otras y se informa cuál falta. Si la ocupada es la primera, no se crea nada.
-- [ ] Los feriados se saltean y se informan como feriado, no como ocupados.
+- [ ] Si la profesional atiende feriados, la fecha se crea en `PENDING` y se informa para hablarla con el paciente. Si no atiende, se saltea y se informa como feriado, no como ocupada.
+- [ ] Un paciente puede tener dos turnos fijos por semana: son dos series.
 - [ ] Correr el cron dos veces seguidas no crea turnos de más.
 - [ ] Una instancia cancelada no reaparece al día siguiente.
 - [ ] Una serie quincenal conserva sus semanas después de extenderse.
@@ -241,12 +295,18 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 | E4.6-05 | Recibo la confirmación y la agrego al calendario | W4 | S |
 | E4.6-06 | Veo y cancelo mis turnos | W6 | M |
 | E4.6-07 | Gestiono mis datos y los pacientes a mi cargo | W8 | M |
+| E4.6-08 ✅ | Veo los talleres y cursos del centro | W10 | S |
+| E4.6-09 | Reservo una primera entrevista, virtual o presencial | W2, W3 | S |
 
 - [ ] Reservar por primera vez, con registro incluido, lleva menos de tres minutos en un celular.
+- [ ] Al enviar, queda claro que falta la confirmación de la profesional. No dice "reservado".
+- [ ] Sin los datos que pide el centro no se puede reservar. Si es menor, pide un adulto referente (R17).
+- [ ] Las profesionales que no atienden la edad del paciente se distinguen antes de elegir horario.
+- [ ] Antes de enviar se informa que cancelar con menos de 24 h o faltar se abona.
 - [ ] Quien elige horario sin sesión lo conserva después de ingresar.
 - [ ] Una cuenta con dos hijos elige para quién es el turno, y "Mis turnos" los distingue.
 - [ ] Si el horario se ocupa mientras completa, lo sabe enseguida y sigue eligiendo en el mismo día.
-- [ ] Fuera del plazo de cancelación ve cómo contactar al centro, no un botón que falla.
+- [ ] Fuera del plazo de cancelación ve cómo escribirle a la profesional, no un botón que falla.
 - [ ] El archivo de calendario abre con la hora correcta en Google, Apple y Outlook.
 - [ ] No se puede ver un turno ajeno cambiando el ID de la dirección.
 - [ ] Vincular un paciente ya cargado exige haber verificado el correo.
@@ -260,20 +320,24 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 | E4.7-01 | Cola y envío | M |
 | E4.7-02 | Plantillas con React Email | M |
 | E4.7-03 | Recordatorio 24 h antes | S |
-| E4.7-04 | SPF, DKIM y DMARC del dominio | S |
+| E4.7-04 | SPF, DKIM y DMARC del dominio. **Bloqueado:** el centro no tiene dominio | S |
+| E4.7-05 | Botón de WhatsApp con el turno ya escrito: el paciente en W4 y W6, la profesional en P3 y al aceptar. Mensaje y enlace ✅ | S |
 
 - [ ] Con el servidor de correo caído, la reserva funciona y el correo sale al volver.
 - [ ] Cada turno recibe un solo recordatorio, aunque el cron corra dos veces o en dos servidores.
-- [ ] Un turno cancelado no recibe recordatorio.
+- [ ] Un turno cancelado o sin aceptar no recibe recordatorio.
+- [ ] Una reserva web avisa a la profesional al crearse, y al paciente cuando se acepta o se rechaza.
+- [ ] El mensaje de WhatsApp no menciona la especialidad, la sala ni el motivo de derivación. Los nombres de las salas son los de las áreas: tampoco van en el asunto del correo ni en el calendario.
+- [ ] Al aceptar una solicitud se ofrece avisarle al paciente por WhatsApp. Sin dominio propio, es el único aviso que le llega fuera de la app.
 - [ ] Crear una serie manda un correo, no doce.
 - [ ] Si cancela el paciente, se avisa también a la profesional.
 - [ ] Reprogramar manda un solo correo, con el horario anterior y el nuevo.
 - [ ] El **asunto no menciona la especialidad**: se lee en la pantalla bloqueada. "Tu turno del martes 15 a las 14:00".
 - [ ] Los correos se leen bien en Gmail y en Outlook, también sin imágenes.
 
-### E4.8 · Recepción
+### E4.8 · Panel
 
-*Al terminar: recepción ve todo el centro en una pantalla.*
+*Al terminar: ADMIN ve todo el centro en una pantalla.*
 
 | ID | Historia | Pantalla | Tamaño |
 |---|---|---|---|
@@ -289,8 +353,9 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 - [ ] Un turno reservado en la web aparece en menos de 60 segundos sin recargar.
 - [ ] Los filtros quedan en la dirección: se puede compartir o recargar sin perderlos.
 - [ ] El dashboard responde en menos de 500 ms con un año de turnos cargados.
-- [ ] Recepción no ve ni accede a usuarios, configuración y auditoría.
-- [ ] Los choques de turnos fijos y los correos fallidos aparecen en "Para revisar".
+- [ ] Una profesional que no es ADMIN no accede a ningún endpoint de `/admin`.
+- [ ] Los choques de turnos fijos, las solicitudes sin responder y los correos fallidos aparecen en "Para revisar".
+- [ ] Se puede ver qué pacientes deben una sesión por falta o cancelación tardía.
 
 ---
 
@@ -301,7 +366,7 @@ Los seis obligatorios del documento técnico. El MVP no se da por terminado sin 
 | # | Caso | Nivel | Estado |
 |---|---|---|---|
 | 1 | La profesional agenda un fijo y ese horario desaparece de la web | Integración + E2E | ⬜ E4.5 |
-| 2 | Un paciente reserva por la web y aparece en `/pro` y en `/admin` | E2E | ⬜ E4.8 |
+| 2 | Un paciente reserva por la web, aparece pendiente en `/pro` y en `/admin`, y la profesional lo acepta | E2E | ⬜ E4.8 |
 | 3 | Cancelar una instancia libera el horario y el cron no la regenera | Integración | 🟡 En la base ✅ (`constraints.spec.ts`). Falta el servicio, E4.5 |
 | 4 | Dos reservas simultáneas: solo una prospera | Integración | 🟡 Base y respuesta 409 ✅ (`constraints.spec.ts`, `http.spec.ts`). Falta el endpoint real, E4.3 |
 | 5 | Una profesional no ve turnos de otra | Integración | ⬜ E4.4 |
@@ -344,7 +409,7 @@ La web de pacientes se abre **después** de que las agendas estén bien cargadas
 | E7-01 ⬜ | Incorporar al resto de las profesionales, por especialidad |
 | E7-02 ⬜ | Instructivo de una página, con fotos: instalar la app, agendar, marcar asistencia |
 | E7-03 ⬜ | Comunicar el enlace de reserva a los pacientes |
-| E7-04 ⬜ | Revisión a los 30 días: ausentes, cancelaciones, proporción de reservas web, llamadas a recepción |
+| E7-04 ⬜ | Revisión a los 30 días: ausentes, cancelaciones, solicitudes vencidas, proporción de reservas web |
 
 ---
 
@@ -352,11 +417,11 @@ La web de pacientes se abre **después** de que las agendas estén bien cargadas
 
 Fuera de alcance hoy. El orden es una propuesta según lo que aportaría al centro.
 
-1. **WhatsApp** para confirmaciones y recordatorios. Cubre a los pacientes cargados sin correo. `NotificationChannel` ya lo contempla.
+1. **WhatsApp automático** para confirmaciones y recordatorios. Hoy alcanza con el botón (D-15). Necesita un número dedicado y la API de WhatsApp Business, que tiene costo. `NotificationChannel` ya lo contempla.
 2. **Lista de espera** para cubrir cancelaciones.
 3. **Notificaciones push** en la PWA.
 4. **Reportes** de asistencia, ocupación y cancelaciones.
 5. **Google Calendar** de la profesional.
-6. **Pagos online** y gestión de cobros.
+6. **Pagos online** de sesiones virtuales y primeras entrevistas, con un apartado por profesional. El centro confirmó interés. `chargeReason` ya registra lo que se debe.
 7. **App nativa** con React Native y Expo, sobre la misma API.
 8. **Historia clínica.** Solo con un diseño propio de seguridad y cumplimiento (Ley 26.529).

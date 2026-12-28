@@ -130,6 +130,42 @@ describe('rangos válidos', () => {
   });
 });
 
+describe('cargos por faltar o cancelar tarde (R15)', () => {
+  it.each([
+    ['faltó', { status: 'ABSENT', chargeReason: 'NO_SHOW' }, 'ok'],
+    [
+      'canceló tarde el paciente',
+      { status: 'CANCELLED', cancellationKind: 'PATIENT', chargeReason: 'LATE_CANCELLATION' },
+      'ok',
+    ],
+    [
+      'canceló el centro',
+      { status: 'CANCELLED', cancellationKind: 'CENTER', chargeReason: 'LATE_CANCELLATION' },
+      '23514',
+    ],
+    [
+      'cancelado sin decir quién',
+      { status: 'CANCELLED', chargeReason: 'LATE_CANCELLATION' },
+      '23514',
+    ],
+    ['vino', { status: 'ATTENDED', chargeReason: 'NO_SHOW' }, '23514'],
+  ])('%s', async (_name, data, expected) => {
+    expect(await codeOf(prisma.appointment.create({ data: booking(data) }))).toBe(expected);
+  });
+});
+
+describe('perfil de la profesional', () => {
+  it.each([
+    ['de 0 a 3 años', { minAge: 0, maxAge: 3 }, 'ok'],
+    ['solo adultos', { minAge: 18, maxAge: null }, 'ok'],
+    ['edades al revés', { minAge: 10, maxAge: 5 }, '23514'],
+    ['paso de cero minutos', { slotStepMinutes: 0 }, '23514'],
+  ])('%s', async (_name, data, expected) => {
+    const update = prisma.professional.update({ where: { id: fx.professionalA.id }, data });
+    expect(await codeOf(update)).toBe(expected);
+  });
+});
+
 /**
  * Respalda la técnica elegida para materializar series (docs/architecture.md): un INSERT por
  * lote con ON CONFLICT DO NOTHING. Un try/catch por fecha no sirve, porque el primer error

@@ -1,6 +1,6 @@
 # Modelo de datos
 
-PostgreSQL 16 con Prisma 7. El schema se aplica con dos migraciones: `init`, generada por Prisma, y `constraints`, escrita a mano.
+PostgreSQL 16 con Prisma 7. El schema se aplica con cuatro migraciones: `init` y `relevamiento`, generadas por Prisma, y `constraints` y `relevamiento_constraints`, escritas a mano.
 
 > El schema y el SQL de este documento son una copia de lectura. Si difieren de los archivos, mandan `apps/api/prisma/schema.prisma` y `apps/api/prisma/migrations/`.
 
@@ -45,11 +45,11 @@ erDiagram
   Appointment |o--o{ NotificationLog : ""
 ```
 
-`Holiday` y `Setting` no se relacionan con otras tablas.
+`Holiday`, `Setting` y `Workshop` no se relacionan con otras tablas.
 
 Lo que conviene tener claro:
 
-- **`User` es una cuenta; `Patient` es una persona que se atiende.** Lucía (`User`) puede tener a cargo a Felipe y a Julia (`Patient`). Un paciente cargado por recepción no tiene cuenta: `accountUserId` es nulo.
+- **`User` es una cuenta; `Patient` es una persona que se atiende.** Lucía (`User`) puede tener a cargo a Felipe y a Julia (`Patient`). Un paciente cargado por una profesional no tiene cuenta: `accountUserId` es nulo.
 - **`Professional` sí es una persona con cuenta**, uno a uno con `User`. Su nombre vive en `Professional`.
 - **Un turno fijo son muchas filas de `Appointment`.** `RecurringAppointment` guarda la regla; los turnos concretos existen con 12 semanas de anticipación.
 - **Nada se borra.** Los turnos se cancelan; pacientes, profesionales, especialidades y salas se desactivan con `isActive`.
@@ -96,6 +96,26 @@ El documento técnico presenta el schema como "borrador inicial". Estos son los 
 | `User.termsAcceptedAt` | Constancia del consentimiento |
 | `Patient.guardianRelationship` | "Llamar a la mamá" |
 | `RecurringAppointment.modality` | Las instancias tienen que heredar la modalidad |
+
+### Lo que respondió el centro
+
+| Agregado | Para qué |
+|---|---|
+| `Specialty.minSessionMinutes`, `maxSessionMinutes`, `interviewMinutes` | Cada área tiene su duración, y la primera entrevista la suya |
+| `Professional.slotStepMinutes` | Cada cuánto empieza un horario: con sesiones de 30 minutos, cada 60 se pierde la mitad |
+| `Professional.minAge`, `maxAge` | "Solo de 0 a 3 años", "solo adultos" (R16) |
+| `Professional.worksHolidays` | Los feriados dependen de cada una (R13) |
+| `Professional.acceptsInsurance`, `insuranceInfo` | Obra social, según la profesional |
+| `Professional.canEditAvailability` pasa a `true` por defecto | Cada una maneja sus horarios |
+| `AvailabilityRule.onlineBooking` | Qué horarios se publican en la web (R18) |
+| `Appointment.kind` | Distinguir la primera entrevista |
+| `Appointment.confirmedAt`, `confirmedById` | Quién aceptó una reserva web, y cuándo (R14) |
+| `Appointment.cancellationKind` | Separar lo que cancela el paciente, lo que cancela el centro, lo que se rechaza y lo que vence sin respuesta |
+| `Appointment.chargeReason` | Qué sesiones se deben, y por qué (R15) |
+| `Patient.documentNumber`, `healthInsurance`, `referralReason` | Datos obligatorios para reservar por la web (R17). Admiten nulo por el alta rápida |
+| `Professional.contactPhone` | Sin recepción, el paciente le escribe a la profesional. Lo ven solo quienes tienen turno con ella |
+| `Workshop` | Cartelera de talleres y cursos |
+| Se quitan `Role.RECEPTION` y `AppointmentSource.RECEPTION` (pasa a ser `ADMIN`) | En el centro no hay recepción |
 
 ### Integridad
 
@@ -150,18 +170,64 @@ ALTER TABLE "AvailabilityRule"
   );
 ```
 
+Migración `relevamiento_constraints`, con las respuestas del centro:
+
+```sql
+-- Constraints de los campos que se agregaron con las respuestas del centro.
+
+-- Una sesión se debe solo por dos motivos: el paciente faltó, o canceló tarde (R15).
+-- "IS TRUE" evita que un cancellationKind nulo deje pasar la fila: un CHECK acepta NULL.
+ALTER TABLE "Appointment"
+  ADD CONSTRAINT appointment_charge_valid CHECK (
+    "chargeReason" IS NULL
+    OR ("chargeReason" = 'NO_SHOW' AND status = 'ABSENT')
+    OR ("chargeReason" = 'LATE_CANCELLATION' AND status = 'CANCELLED'
+        AND "cancellationKind" = 'PATIENT') IS TRUE
+  );
+
+-- Edades en años cumplidos, ambas inclusive. Un extremo nulo no limita (R16).
+ALTER TABLE "Professional"
+  ADD CONSTRAINT professional_ages_valid CHECK (
+    ("minAge" IS NULL OR "minAge" >= 0)
+    AND ("maxAge" IS NULL OR "maxAge" >= 0)
+    AND ("minAge" IS NULL OR "maxAge" IS NULL OR "minAge" <= "maxAge")
+  );
+
+ALTER TABLE "Professional"
+  ADD CONSTRAINT professional_minutes_valid CHECK (
+    "sessionMinutes" > 0
+    AND ("slotStepMinutes" IS NULL OR "slotStepMinutes" >= 5)
+  );
+
+ALTER TABLE "Specialty"
+  ADD CONSTRAINT specialty_minutes_valid CHECK (
+    "minSessionMinutes" > 0
+    AND "minSessionMinutes" <= "maxSessionMinutes"
+    AND "interviewMinutes" > 0
+  );
+
+ALTER TABLE "Workshop"
+  ADD CONSTRAINT workshop_dates_valid CHECK (
+    "startDate" IS NULL OR "endDate" IS NULL OR "startDate" <= "endDate"
+  );
+```
+
 | Constraint | Impide | Código de Postgres | Respuesta de la API |
 |---|---|---|---|
 | `appointment_no_overlap_professional` | Dos turnos activos superpuestos de la misma profesional | `23P01` | `409 SLOT_TAKEN` |
 | `appointment_no_overlap_room` | Dos turnos activos superpuestos en la misma sala | `23P01` | `409 SLOT_TAKEN` |
 | `appointment_valid_range` | Turno que termina antes de empezar | `23514` | `500`: es un error de programación |
 | `rule_valid` | Horario de atención con día o minutos inválidos | `23514` | `500`: el esquema Zod lo frena antes |
+| `appointment_charge_valid` | Que se deba una sesión que no fue falta ni cancelación tardía del paciente | `23514` | `500`: es un error de programación |
+| `professional_ages_valid`, `professional_minutes_valid`, `specialty_minutes_valid`, `workshop_dates_valid` | Rangos al revés o en cero | `23514` | `500`: el esquema Zod lo frena antes |
 | `@@unique([recurringId, startsAt])` | Generar dos veces la misma instancia | `23505` | No llega: se usa `ON CONFLICT DO NOTHING` |
 | `@@unique([appointmentId, type, channel])` | Dos recordatorios del mismo turno | `23505` | Ídem |
 
 Aclaraciones:
 
 - **`PENDING`, `ATTENDED` y `ABSENT` ocupan el horario.** Solo `CANCELLED` lo libera (R11).
+- **Una sala, una profesional a la vez**, también el Multiespacio. Lo confirmó el centro (D-17).
+- **Los talleres no ocupan la sala.** Para reservar el Multiespacio, por ahora, la profesional bloquea ese horario.
 - **Superponer turnos de un mismo paciente (R6) no está en la base.** Lo valida el servicio con un lock por paciente.
 - **Superponer dos reglas de atención** de una profesional tampoco. Lo valida el servicio al guardar la grilla completa.
 - **`btree_gist`** viene con Postgres y es una extensión de confianza: alcanza con tener permiso `CREATE` sobre la base, no hace falta superusuario. En un servicio administrado, verificar que esté habilitada.
@@ -196,8 +262,7 @@ datasource db {
 // ───────── Enums ─────────
 
 enum Role {
-  ADMIN
-  RECEPTION
+  ADMIN // todo el centro; si además atiende, tiene también su perfil Professional
   PROFESSIONAL
   PATIENT
 }
@@ -208,7 +273,7 @@ enum Modality {
 }
 
 enum AppointmentStatus {
-  PENDING // requiere confirmación (si se usa ese flujo)
+  PENDING // falta que la profesional lo acepte (reserva web o turno fijo en feriado)
   CONFIRMED
   ATTENDED
   ABSENT
@@ -218,8 +283,32 @@ enum AppointmentStatus {
 enum AppointmentSource {
   WEB // lo reservó el paciente
   PRO_APP // lo cargó la profesional
-  RECEPTION // lo cargó recepción
+  ADMIN // lo cargó un admin desde el panel
   RECURRING // generado por una serie recurrente
+}
+
+enum AppointmentKind {
+  SESSION
+  INTERVIEW // primera entrevista
+}
+
+/// Cómo se canceló. Solo PATIENT puede generar un cargo.
+enum CancellationKind {
+  PATIENT // lo pidió el paciente o su responsable
+  CENTER // lo canceló la profesional o el centro
+  REJECTED // la profesional no aceptó la reserva web
+  EXPIRED // la profesional no respondió a tiempo
+}
+
+/// Por qué se debe una sesión que no ocurrió. El cobro en sí está fuera del MVP.
+enum ChargeReason {
+  LATE_CANCELLATION
+  NO_SHOW
+}
+
+enum WorkshopKind {
+  WORKSHOP // taller
+  COURSE // curso
 }
 
 enum ExceptionType {
@@ -305,7 +394,10 @@ model UserToken {
 // ───────── Pacientes ─────────
 
 /// No guardar diagnósticos, notas clínicas ni historia clínica en el MVP.
-/// DNI: solo si el centro lo necesita (minimización de datos).
+///
+/// DNI, obra social y motivo de derivación los pidió el centro (D-10). `referralReason` es un dato
+/// de salud: nunca va en listados, correos, logs ni auditoría (docs/architecture.md, sección 13).
+/// Todos admiten nulo por el alta rápida de /pro; para reservar por la web son obligatorios.
 model Patient {
   id                   String                @id @default(cuid())
   accountUserId        String? // cuenta que lo gestiona; null = cargado sin cuenta
@@ -313,6 +405,9 @@ model Patient {
   firstName            String
   lastName             String
   birthDate            DateTime?             @db.Date
+  documentNumber       String? // DNI, solo dígitos. Sin @unique: rechazar un repetido revelaría que ya es paciente
+  healthInsurance      String? // obra social o prepaga; "Particular" si no tiene
+  referralReason       String? // motivo de derivación
   phone                String?
   email                String?
   guardianName         String? // responsable si es menor
@@ -328,6 +423,7 @@ model Patient {
 
   @@index([lastName, firstName])
   @@index([accountUserId])
+  @@index([documentNumber])
 }
 
 // ───────── Profesionales y especialidades ─────────
@@ -342,9 +438,16 @@ model Professional {
   bio                 String?
   photoUrl            String?
   modalities          Modality[]
-  sessionMinutes      Int        @default(50)
+  sessionMinutes      Int        @default(45) // dentro del rango de su especialidad
+  slotStepMinutes     Int? // cada cuánto empieza un horario; null = booking.slotStepMinutes
+  minAge              Int? // años cumplidos, inclusive; null = sin mínimo
+  maxAge              Int? // años cumplidos, inclusive; 3 = hasta el día antes de cumplir 4
+  worksHolidays       Boolean    @default(false)
+  acceptsInsurance    Boolean    @default(false) // trabaja con obra social
+  insuranceInfo       String? // con cuáles, en palabras
   infoForPatients     String?
-  canEditAvailability Boolean    @default(false)
+  contactPhone        String? // WhatsApp para sus pacientes; nunca en el perfil público
+  canEditAvailability Boolean    @default(true) // cada profesional maneja sus horarios
   isActive            Boolean    @default(true)
   defaultRoomId       String?
   defaultRoom         Room?      @relation(fields: [defaultRoomId], references: [id])
@@ -364,6 +467,10 @@ model Specialty {
   slug        String  @unique
   description String?
   isActive    Boolean @default(true)
+
+  minSessionMinutes Int @default(45)
+  maxSessionMinutes Int @default(60)
+  interviewMinutes  Int @default(60) // primera entrevista
 
   professionals ProfessionalSpecialty[]
   appointments  Appointment[]
@@ -404,6 +511,7 @@ model AvailabilityRule {
   endMinute      Int // 1020 = 17:00
   roomId         String?
   room           Room?        @relation(fields: [roomId], references: [id])
+  onlineBooking  Boolean      @default(true) // false = se ve en /pro pero no se ofrece en la web
   validFrom      DateTime     @db.Date
   validTo        DateTime?    @db.Date // inclusive; null = sin vencimiento
 
@@ -473,8 +581,9 @@ model Appointment {
 
   startsAt DateTime          @db.Timestamptz(3)
   endsAt   DateTime          @db.Timestamptz(3)
+  kind     AppointmentKind   @default(SESSION)
   modality Modality          @default(IN_PERSON)
-  status   AppointmentStatus @default(CONFIRMED)
+  status   AppointmentStatus @default(CONFIRMED) // las reservas web se crean en PENDING (R14)
   source   AppointmentSource
 
   recurringId String?
@@ -485,11 +594,15 @@ model Appointment {
   rescheduledFrom   Appointment? @relation("Reschedule", fields: [rescheduledFromId], references: [id])
   rescheduledTo     Appointment? @relation("Reschedule")
 
-  cancelledAt          DateTime? @db.Timestamptz(3)
+  confirmedAt          DateTime?         @db.Timestamptz(3) // cuándo se aceptó un PENDING
+  confirmedById        String?
+  cancelledAt          DateTime?         @db.Timestamptz(3)
   cancelledById        String?
+  cancellationKind     CancellationKind?
   cancelReason         String?
-  attendanceMarkedAt   DateTime? @db.Timestamptz(3)
+  attendanceMarkedAt   DateTime?         @db.Timestamptz(3)
   attendanceMarkedById String?
+  chargeReason         ChargeReason? // null = no se debe nada (R15)
 
   createdById String?
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -501,6 +614,26 @@ model Appointment {
   @@index([professionalId, startsAt])
   @@index([patientId, startsAt])
   @@index([status, startsAt])
+}
+
+// ───────── Talleres y cursos ─────────
+
+/// Cartelera pública. No maneja inscripciones ni ocupa la sala en la agenda.
+model Workshop {
+  id           String       @id @default(cuid())
+  kind         WorkshopKind @default(WORKSHOP)
+  title        String
+  description  String
+  audience     String? // "Niños de 6 a 10 años"
+  scheduleText String? // "Miércoles de 18 a 19:30"
+  modality     Modality     @default(IN_PERSON)
+  startDate    DateTime?    @db.Date
+  endDate      DateTime?    @db.Date // último día, inclusive; null = sin fecha de fin
+  isPublished  Boolean      @default(false)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@index([isPublished, endDate])
 }
 
 // ───────── Notificaciones, auditoría, configuración ─────────
@@ -578,11 +711,14 @@ Reglas:
 | Qué | Contenido | Dónde |
 |---|---|---|
 | ADMIN | `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Si ya existe, no cambia su contraseña | Todos los entornos |
-| Especialidades | Psicología, Terapia ocupacional, Fonoaudiología, Psicopedagogía | Todos |
-| Salas | Sala 1 a Sala 4 (las del boceto; confirmar con el centro) | Todos |
+| Especialidades | Psicología, Terapia ocupacional, Fonoaudiología, Psicopedagogía, Musicoterapia y Rehabilitación visual, con sus duraciones | Todos |
+| Salas | Una por cada una de las cuatro primeras áreas, y Multiespacio | Todos |
 | Políticas | `DEFAULT_SETTINGS` de `packages/shared` | Todos |
 | Feriados | Navidad de 2026 y los nacionales de 2027 | Todos |
-| Profesionales de ejemplo | Cinco, con horarios y sala, sin contraseña | Solo con `SEED_DEMO=true` y fuera de producción |
+| Profesionales de ejemplo | Siete inventadas, con horarios y sala, sin contraseña | Solo con `SEED_DEMO=true` y fuera de producción |
+| Talleres de ejemplo | Un taller y un curso | Ídem |
+
+**Si tu base es anterior al relevamiento**, corré `pnpm db:reset`. Como el seed no pisa lo existente, con `pnpm db:seed` quedarían las salas y las políticas viejas (2 horas de anticipación, 4 turnos como máximo).
 
 Lineamientos para extenderlo:
 

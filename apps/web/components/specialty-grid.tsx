@@ -2,7 +2,16 @@
 
 import { specialtySummarySchema } from '@cetis/shared';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Hand, Heart, type LucideIcon, MessageCircle, Stethoscope } from 'lucide-react';
+import {
+  BookOpen,
+  Eye,
+  Hand,
+  Heart,
+  type LucideIcon,
+  MessageCircle,
+  Music,
+  Stethoscope,
+} from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api-client';
@@ -14,6 +23,8 @@ const APPEARANCE: Record<string, { icon: LucideIcon; tone: string }> = {
   'terapia-ocupacional': { icon: Hand, tone: 'bg-warning-soft text-warning' },
   fonoaudiologia: { icon: MessageCircle, tone: 'bg-info-soft text-info' },
   psicopedagogia: { icon: BookOpen, tone: 'bg-success-soft text-success' },
+  musicoterapia: { icon: Music, tone: 'bg-coral-wash text-coral-dark' },
+  'rehabilitacion-visual': { icon: Eye, tone: 'bg-neutral-soft text-neutral' },
 };
 const GENERIC = { icon: Stethoscope, tone: 'bg-neutral-soft text-neutral' };
 
@@ -26,9 +37,9 @@ export function SpecialtyGrid() {
 
   if (isPending) {
     return (
-      <div role="status" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div role="status" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <span className="sr-only">Cargando especialidades…</span>
-        {Array.from({ length: 4 }, (_, i) => (
+        {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="h-32 animate-pulse rounded-card bg-neutral-soft" />
         ))}
       </div>
@@ -51,7 +62,7 @@ export function SpecialtyGrid() {
   }
 
   return (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {data.map(({ id, name, slug, professionalCount }) => {
         const { icon: Icon, tone } = APPEARANCE[slug] ?? GENERIC;
         return (

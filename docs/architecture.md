@@ -9,7 +9,7 @@ Documentos relacionados: [modelo de datos](database.md) · [pantallas y design t
 1. [Vista general](#1-vista-general)
 2. [Estructura del repositorio](#2-estructura-del-repositorio)
 3. [Módulos del backend](#3-módulos-del-backend)
-4. [Reglas de negocio (R1–R13)](#4-reglas-de-negocio-r1r13)
+4. [Reglas de negocio (R1–R18)](#4-reglas-de-negocio-r1r18)
 5. [Fechas y zona horaria](#5-fechas-y-zona-horaria)
 6. [Cálculo de disponibilidad](#6-cálculo-de-disponibilidad)
 7. [Turnos: reserva, concurrencia y estados](#7-turnos-reserva-concurrencia-y-estados)
@@ -32,7 +32,7 @@ Tres experiencias, una API y una base. Lo que se carga en una aparece en las otr
 flowchart TD
   P["Paciente o responsable"] --> W1["/ · Web de reservas"]
   PR["Profesional"] --> W2["/pro · PWA en el celular"]
-  R["Recepción · Administración"] --> W3["/admin · Panel"]
+  R["Administración"] --> W3["/admin · Panel"]
 
   subgraph WEB["apps/web · Next.js"]
     W1
@@ -70,16 +70,18 @@ sequenceDiagram
   participant API
   participant DB as PostgreSQL
   actor M as Profesional (/pro)
-  actor R as Recepción (/admin)
+  actor R as ADMIN (/admin)
 
   L->>API: GET /professionals/:id/availability
   API-->>L: horarios FREE y TAKEN
   L->>API: POST /me/appointments
   API->>DB: INSERT turno + auditoría + correo en cola (una transacción)
   DB-->>API: ok
-  API-->>L: 201 · "¡Turno reservado!"
+  API-->>L: 201 · "Solicitud enviada" (PENDING)
   M->>API: GET /pro/agenda (al volver a la app o cada 60 s)
-  API-->>M: "Julia S. · Reservó por la web"
+  API-->>M: "Julia S. · Reservó por la web · Pendiente"
+  M->>API: POST /pro/appointments/:id/confirm
+  API->>DB: CONFIRMED + aviso al paciente en cola
   R->>API: GET /admin/dashboard (cada 60 s)
   API-->>R: turnos del día + 1
 ```
@@ -114,6 +116,7 @@ cetis/
 │  │  │  └─ modules/
 │  │  │     ├─ health/                  ●
 │  │  │     ├─ specialties/             ● módulo de referencia, con endpoint y tests
+│  │  │     ├─ workshops/               ● cartelera pública de talleres y cursos
 │  │  │     └─ auth/ users/ patients/ professionals/ availability/ appointments/
 │  │  │        recurrences/ rooms/ notifications/ reports/ audit/ settings/
 │  │  │                                 ● registrados, vacíos (E3-05 y E4.1 a E4.8)
@@ -122,19 +125,19 @@ cetis/
 │  │     └─ integration/                ● contra Postgres real
 │  └─ web/                              Next.js · puerto 3000
 │     ├─ app/
-│     │  ├─ (public)/                   ● inicio · ○ especialidades, profesionales, equipo
+│     │  ├─ (public)/                   ● inicio, talleres · ○ especialidades, profesionales, equipo
 │     │  ├─ (patient)/                  ○ reservar, mis-turnos, perfil
 │     │  ├─ (auth)/                     ○ login, registro, recuperar
 │     │  ├─ pro/                        ● estructura y navegación · ○ pantallas
 │     │  ├─ admin/                      ● estructura y navegación · ○ pantallas
 │     │  └─ globals.css                 ● design tokens
-│     ├─ components/                    ● ui/, nav/, specialty-grid
+│     ├─ components/                    ● ui/, nav/, specialty-grid, workshop-list
 │     ├─ lib/api-client.ts              ●
 │     ├─ proxy.ts                       ○ redirección por rol (E3-06)
 │     ├─ public/manifest.webmanifest    ● con íconos provisorios
 │     └─ e2e/                           ● prueba de humo
 ├─ packages/
-│  ├─ shared/                           ● Zod, enums, códigos de error, políticas, fechas
+│  ├─ shared/                           ● Zod, enums, códigos de error, políticas, reglas, fechas, WhatsApp
 │  └─ config/                           ● eslint, prettier, tsconfig
 ├─ docker/
 │  ├─ docker-compose.yml                ● PostgreSQL 16 + Mailpit
@@ -159,6 +162,7 @@ Todas las rutas web que lista el documento técnico ya existen. Las que falta im
 | `professionals` | Perfiles, especialidades, permisos propios | `users`, `audit` |
 | `specialties` | Especialidades del centro | — |
 | `rooms` | Salas y su ocupación | — |
+| `workshops` | Cartelera de talleres y cursos. No maneja inscripciones ni ocupa la sala en la agenda | — |
 | `settings` | Políticas del centro, con caché en memoria | `audit` |
 | `availability` | Reglas horarias, bloqueos, feriados, horarios libres | `settings` |
 | `appointments` | Reservas, cancelaciones, reprogramaciones, estados, asistencia | `availability`, `settings`, `notifications`, `audit` |
@@ -175,27 +179,38 @@ Reglas entre módulos:
 
 ---
 
-## 4. Reglas de negocio (R1–R13)
+## 4. Reglas de negocio (R1–R18)
 
-Los valores se guardan en la tabla `Setting` y se editan desde `/admin/configuracion`. Claves, tipos y valores por defecto están en `packages/shared/src/settings.ts`.
+Los valores se guardan en la tabla `Setting` y se editan desde `/admin/configuracion`. Claves, tipos y valores por defecto están en `packages/shared/src/settings.ts`. Lo que cambia según la profesional vive en su perfil. Las reglas que son cálculo puro (R4, R15, R16, R17) están en `packages/shared/src/rules.ts`, con tests.
 
 | # | Regla | Valor por defecto | Clave en `Setting` | Dónde se aplica | A quién |
 |---|---|---|---|---|---|
 | R1 | Zona horaria del centro | `America/Argentina/Buenos_Aires` | — (`APP_TIMEZONE`) | Toda conversión de fechas | Todos |
-| R2 | Anticipación mínima online | 2 horas | `booking.minLeadMinutes` | `availability` + `appointments` | Paciente |
+| R2 | Anticipación mínima online | 48 horas | `booking.minLeadMinutes` | `availability` + `appointments` | Paciente |
 | R3 | Horizonte máximo online | 60 días | `booking.maxHorizonDays` | `availability` + `appointments` | Paciente |
-| R4 | Cancelación sin restricción | Hasta 24 h antes | `cancellation.minHours` | `appointments` | Paciente |
-| R5 | Cancelación tardía | El paciente no cancela online: contacta al centro | — | `appointments` → `CANCELLATION_WINDOW_CLOSED` | Paciente |
+| R4 | Cancelación sin cargo | Hasta 24 h antes | `cancellation.minHours` | `appointments` | Paciente |
+| R5 | Cancelación tardía | El paciente no cancela online: le escribe a la profesional, y la sesión se abona (R15) | — | `appointments` → `CANCELLATION_WINDOW_CLOSED` | Paciente |
 | R6 | Un paciente no tiene dos turnos superpuestos | — | — | `appointments`, con lock por paciente | Todos |
-| R7 | Máximo de turnos futuros por la web | 4 (a definir) | `booking.maxUpcomingPerPatient` | `appointments` | Paciente |
+| R7 | Máximo de turnos futuros por la web | Sin límite | `booking.maxUpcomingPerPatient` | `appointments` | Paciente |
 | R8 | Horizonte de los turnos fijos | 12 semanas | `recurrence.horizonWeeks` | `recurrences` | Sistema |
 | R9 | `ATTENDED`, `ABSENT` y `CANCELLED` son finales | — | — | `appointments` | Solo ADMIN los revierte |
 | R10 | Marcar asistencia | Desde la hora de inicio | — | `appointments` → `ATTENDANCE_TOO_EARLY` | Todos |
 | R11 | Un turno cancelado libera el horario | — | — | Constraints (`WHERE status <> 'CANCELLED'`) | Todos |
 | R12 | Profesional inactiva no aparece en la web | — | — | Consultas del catálogo; al desactivar se resuelven sus turnos futuros | Paciente |
-| R13 | Feriados sin disponibilidad online | Sin disponibilidad | `holidays.onlineBooking` | `availability` | Paciente |
+| R13 | Feriados | Se atienden solo si la profesional lo indica | `Professional.worksHolidays` | `availability`, `recurrences` | Paciente, sistema |
+| R14 | Una reserva web queda pendiente | `PENDING` hasta que la profesional responde. Ocupa el horario. Sin respuesta, se cancela 24 h antes | `booking.requestExpiryHours` | `appointments` | Paciente, sistema |
+| R15 | Se abona la sesión si el paciente falta o cancela tarde | `NO_SHOW`, `LATE_CANCELLATION` | — (`Appointment.chargeReason`) | `appointments` + constraint | Paciente |
+| R16 | Edades que atiende cada profesional | Sin límite | `Professional.minAge`, `maxAge` | `appointments` → `PATIENT_AGE_NOT_ACCEPTED` | Paciente |
+| R17 | Datos completos para reservar | Nacimiento, DNI, obra social, motivo de derivación, contacto; adulto referente si es menor | — | `patients`, `appointments` → `PATIENT_DATA_INCOMPLETE` | Paciente |
+| R18 | La web ofrece solo los horarios que la profesional publica | Publicado | `AvailabilityRule.onlineBooking` | `availability` | Paciente |
 
-Políticas que el documento deja abiertas y tienen valor por defecto: `booking.slotStepMinutes` (60), `recurrence.skipHolidays` (sí) y `notifications.remindRecurring` (sí).
+Políticas que el documento deja abiertas y tienen valor por defecto: `booking.slotStepMinutes` (60, si la profesional no definió el suyo) y `notifications.remindRecurring` (sí).
+
+**A quién limitan.** R2, R3, R16, R17 y R18 son para la web. La profesional y ADMIN pueden agendar igual: ya hablaron con el paciente.
+
+**R2 y R14 van juntas.** La solicitud vence 24 h antes y se reserva hasta 48 h antes, así que la profesional tiene al menos un día para responder. `settingsSchema` rechaza un vencimiento igual o mayor que la anticipación.
+
+**R15 registra, no cobra.** `chargeReason` dice que una sesión se debe y por qué. No genera cargo lo que cancela el centro (`CENTER`), lo que la profesional rechaza (`REJECTED`) o no responde (`EXPIRED`), ni lo que todavía estaba en `PENDING`. Quien cancela en nombre del paciente puede perdonarlo (`waiveCharge`).
 
 **Relación obligatoria entre R3 y R8.** Los turnos fijos se generan a 12 semanas (84 días) y la web reserva hasta 60 días. Si la web llegara más lejos, un paciente podría tomar un horario fijo que todavía no existe como fila. `settingsSchema` rechaza esa combinación.
 
@@ -230,7 +245,8 @@ R1 se fija al instalar con `APP_TIMEZONE` y no se edita desde el panel: cambiarl
 | | Web (paciente) | `/pro` y `/admin` |
 |---|---|---|
 | R2 anticipación, R3 horizonte | Se aplican | No |
-| R13 feriados | Sin horarios | Se muestran, con aviso |
+| R13 feriados | Solo si la profesional atiende feriados | Se muestran, con aviso |
+| R18 franjas sin publicar | No se ofrecen | Se muestran |
 | Sala ocupada por otra profesional | El horario figura ocupado | Se muestra libre y avisa al guardar |
 | Agendar fuera del horario de atención | No | Sí, con confirmación (`allowOutsideHours`) |
 
@@ -238,8 +254,9 @@ Algoritmo, para una profesional y un rango `[desde, hasta]`:
 
 ```text
 para cada día del rango, en la zona del centro:
-  si es feriado y no hay reserva online en feriados → siguiente día        (R13, solo web)
+  si es feriado y la profesional no atiende feriados → siguiente día       (R13, solo web)
   para cada regla vigente ese día (validFrom ≤ día ≤ validTo, mismo weekday):
+    si la regla no se publica → siguiente regla                            (R18, solo web)
     inicio = regla.startMinute
     mientras inicio + sesión ≤ regla.endMinute:
       horario = [inicio, inicio + sesión)
@@ -247,10 +264,11 @@ para cada día del rango, en la zona del centro:
         ocupado si se superpone con un turno no cancelado de la profesional,
                    con un bloqueo, o con un turno de otra profesional en la misma sala
         agregar { start, end, FREE | TAKEN }
-      inicio += booking.slotStepMinutes
+      inicio += professional.slotStepMinutes ?? booking.slotStepMinutes
 ```
 
-- **Paso entre horarios.** Los bocetos muestran sesiones de 50 minutos que empiezan en punto. Avanzar de a 50 minutos daría 09:00, 09:50, 10:40. Por eso el paso es un parámetro aparte (60 por defecto: 50 de sesión y 10 de descanso).
+- **Duración.** Cada especialidad tiene un rango (`minSessionMinutes` a `maxSessionMinutes`) y una duración de primera entrevista (`interviewMinutes`). La profesional elige la suya dentro del rango (`sessionMinutes`). La consulta recibe `kind`, porque una entrevista de 60 minutos entra en menos lugares que una sesión de 45.
+- **Paso entre horarios.** Avanzar de a 45 minutos daría 09:00, 09:45, 10:30. Por eso el paso es un dato aparte: 60 por defecto, para empezar en punto, y cada profesional puede cambiarlo. Con sesiones de 30 minutos conviene 30.
 - **Sala efectiva.** `regla.roomId`, si no `professional.defaultRoomId`. En sesiones virtuales no hay sala.
 - **`TAKEN` sin motivo.** La pantalla de reserva muestra los ocupados tachados. La API nunca dice si es un turno, un bloqueo o la sala.
 - **Próximo disponible** (perfil de la profesional) es el primer `FREE` dentro de R3.
@@ -266,11 +284,11 @@ para cada día del rango, en la zona del centro:
 
 1. El paciente pertenece a la cuenta → si no, `NOT_FOUND` (no se revela que existe).
 2. La profesional está activa y atiende la especialidad → `NOT_FOUND`.
-3. R2 y R3 → `LEAD_TIME_TOO_SHORT`, `BEYOND_HORIZON`.
+3. R2, R3, R16 y R17 → `LEAD_TIME_TOO_SHORT`, `BEYOND_HORIZON`, `PATIENT_AGE_NOT_ACCEPTED`, `PATIENT_DATA_INCOMPLETE`.
 4. El horario existe en la disponibilidad → `SLOT_UNAVAILABLE`.
 5. Se abre la transacción y se toma un lock por paciente: `SELECT pg_advisory_xact_lock(hashtextextended($patientId, 0))`.
 6. R6 y R7, ya dentro del lock → `PATIENT_OVERLAP`, `MAX_UPCOMING_REACHED`.
-7. `INSERT` del turno, del `AuditLog` y del `NotificationLog` en cola. Se confirma todo junto o nada.
+7. `INSERT` del turno en `PENDING` (R14), del `AuditLog` y del `NotificationLog` en cola. Se confirma todo junto o nada.
 8. Si Postgres devuelve `23P01` → `409 SLOT_TAKEN`. El frontend avisa y vuelve a pedir los horarios.
 
 El lock del paso 5 cubre lo que las constraints no ven: dos pedidos simultáneos del mismo paciente con profesionales distintas.
@@ -304,10 +322,10 @@ Las dos constraints `EXCLUDE` (por profesional y por sala) están en [database.m
 
 ```mermaid
 stateDiagram-v2
-  [*] --> CONFIRMED: reserva, alta manual o serie
-  [*] --> PENDING: solo si el centro pide aprobación
-  PENDING --> CONFIRMED
-  PENDING --> CANCELLED
+  [*] --> PENDING: reserva web, o turno fijo en feriado
+  [*] --> CONFIRMED: alta manual o serie
+  PENDING --> CONFIRMED: la profesional acepta
+  PENDING --> CANCELLED: rechaza, no responde, o el paciente desiste
   CONFIRMED --> ATTENDED: "Vino", desde la hora de inicio
   CONFIRMED --> ABSENT: "No vino", desde la hora de inicio
   CONFIRMED --> CANCELLED
@@ -316,6 +334,10 @@ stateDiagram-v2
   CANCELLED --> CONFIRMED: solo ADMIN, si sigue libre
 ```
 
+- **Pendiente ocupa el horario.** Si no, dos personas podrían pedir el mismo y la profesional tendría que elegir. Nadie más puede tomarlo mientras espera respuesta.
+- **Sin respuesta, vence.** La tarea `expire-requests` la pasa a `CANCELLED` con `cancellationKind = EXPIRED`, sin cargo. Aceptar también revisa `isRequestExpired()`, por si la tarea todavía no corrió. Los turnos fijos pendientes por feriado no vencen.
+- **Rechazar es cancelar** con `cancellationKind = REJECTED`. No hay un estado aparte, para no tocar las constraints, y los indicadores de cancelaciones lo excluyen.
+- Aceptar guarda `confirmedAt` y `confirmedById`. Un `PENDING` no recibe recordatorio ni se le marca asistencia.
 - Corregir "Vino" por "No vino" es frecuente (un toque equivocado). Quien marcó puede cambiarlo el mismo día; después, solo ADMIN. Cada cambio queda en auditoría.
 - Reabrir un turno cancelado puede fallar con `SLOT_TAKEN` si otro ocupó el horario.
 
@@ -333,14 +355,16 @@ Una serie (`RecurringAppointment`) más **turnos reales** (`Appointment` con `so
 
 ### Crear la serie
 
-Cuando la profesional activa "Repetir todas las semanas", en una transacción:
+Cuando la profesional elige repetir todas las semanas o cada 15 días, en una transacción:
 
 1. Se crea la serie y se calculan las fechas con `weeklyDates()`: 12 semanas desde la primera.
-2. Se descartan los feriados si `recurrence.skipHolidays` está activo.
+2. En los feriados, si la profesional los atiende, la fecha se crea en `PENDING`: ocupa el horario hasta que se habla con el paciente. Si no los atiende, se descarta.
 3. Se insertan todas juntas con `createManyAndReturn({ skipDuplicates: true })`, que genera `INSERT … ON CONFLICT DO NOTHING`. Las fechas ocupadas se saltean y vuelven solo las creadas.
 4. Si la fecha que la profesional tocó está ocupada, se revierte todo con `SLOT_TAKEN`.
 5. Se guarda `generatedUntil`, la auditoría y **un solo** correo (`SERIES_CONFIRMED`).
-6. La respuesta detalla lo que faltó: *"Se agendaron 11 de 12 fechas. El martes 2/2 ya estaba ocupado."*
+6. La respuesta detalla lo que faltó: *"Se agendaron 11 de 12 fechas. El martes 2/2 ya estaba ocupado."* Las fechas en feriado vuelven en `toConfirm`.
+
+Más de una vez por semana son dos series, una por día.
 
 > **Por qué no un `try/catch` por fecha.** Es lo que sugiere el pseudocódigo del documento técnico, pero no funciona dentro de una transacción: el primer `23P01` la aborta y los `INSERT` siguientes fallan con *"current transaction is aborted"*. `ON CONFLICT DO NOTHING`, sin indicar columnas, cubre tanto la clave única como las constraints `EXCLUDE`. Está probado en `test/integration/constraints.spec.ts`.
 
@@ -372,6 +396,7 @@ Para cada serie activa genera las fechas posteriores a `generatedUntil`, hasta h
 | `extend-series` | 03:00 | Extiende los turnos fijos |
 | `enqueue-reminders` | Cada 15 min | Encola recordatorios de 24 h |
 | `send-notifications` | Cada minuto | Envía la cola de correos |
+| `expire-requests` | Cada 15 min | Cancela las solicitudes web sin respuesta (R14) |
 | `purge-tokens` | 04:00 | Borra tokens vencidos hace más de 30 días |
 
 Corren dentro de la API con `@nestjs/schedule`, con `timeZone: APP_TIMEZONE`. Cada tarea toma `pg_try_advisory_lock` al empezar: si mañana hay dos réplicas, corre una sola.
@@ -386,7 +411,11 @@ El servicio de turnos no manda correos: inserta un `NotificationLog` en `QUEUED`
 
 | Tipo | Disparador | Destinatario |
 |---|---|---|
-| `BOOKING_CONFIRMED` | Turno único creado | Paciente o responsable |
+| `BOOKING_REQUESTED` | Reserva web enviada | Paciente o responsable |
+| `BOOKING_REQUESTED_PROFESSIONAL` | Reserva web enviada | Profesional |
+| `BOOKING_CONFIRMED` | Reserva aceptada, o turno único creado por el centro | Paciente o responsable |
+| `BOOKING_REJECTED` | Reserva rechazada | Paciente o responsable |
+| `BOOKING_EXPIRED` | Solicitud vencida sin respuesta | Paciente o responsable |
 | `SERIES_CONFIRMED` | Serie creada (uno solo) | Paciente o responsable |
 | `REMINDER` | 24 h antes | Paciente o responsable |
 | `CANCELLED` | Turno cancelado | Paciente o responsable |
@@ -396,7 +425,9 @@ El servicio de turnos no manda correos: inserta un `NotificationLog` en `QUEUED`
 
 Los tres de cuentas **no pasan por la cola**. Llevan un token que en la base solo existe como hash, así que se envían en el momento. Si fallan, el usuario o el admin pide el reenvío.
 
-**Sin correo no hay aviso.** El alta rápida de `/pro` pide nombre y teléfono, no correo. Esos pacientes no van a recibir nada hasta que se integre WhatsApp. El detalle del turno lo muestra ("Sin correo: avisale por teléfono").
+**Sin correo no hay aviso.** El alta rápida de `/pro` pide nombre y teléfono, no correo. Esos pacientes no reciben nada automático. El detalle del turno lo muestra ("Sin correo: avisale por WhatsApp").
+
+**WhatsApp.** Es lo que usan los pacientes, y el centro todavía no tiene dominio ni correo institucional: mientras tanto, el correo solo funciona en desarrollo. Un botón abre WhatsApp con el turno ya escrito (E4.7-05), sin costo ni trámites. El paciente lo usa para guardarse el turno o escribirle a la profesional; ella, para avisarle que lo aceptó. Alguien tiene que tocarlo: no sale nada solo. El enlace y el texto están en `packages/shared/src/whatsapp.ts`.
 
 ### Recordatorios
 
@@ -443,7 +474,7 @@ book(@Body({ schema: bookAppointmentSchema }) body: BookAppointmentInput) { … 
 | POST | `/auth/logout` | Autenticado | Revoca el refresh token |
 | POST | `/auth/forgot-password` | Público | Correo de recuperación |
 | POST | `/auth/reset-password` | Público | Nueva contraseña con token |
-| POST | `/auth/accept-invite` | Público | Profesional o recepción define su contraseña |
+| POST | `/auth/accept-invite` | Público | La profesional o un ADMIN define su contraseña |
 | POST | `/auth/verify-email` | Público | Confirma el correo con token |
 | GET | `/auth/me` | Autenticado | Usuario actual |
 
@@ -454,16 +485,17 @@ book(@Body({ schema: bookAppointmentSchema }) body: BookAppointmentInput) { … 
 | GET | `/specialties` | Especialidades activas con cantidad de profesionales ● |
 | GET | `/professionals?specialty=&q=` | Profesionales activas |
 | GET | `/professionals/:id` | Perfil |
-| GET | `/professionals/:id/availability?from=&to=&modality=` | Horarios libres y ocupados |
+| GET | `/professionals/:id/availability?from=&to=&modality=&kind=` | Horarios libres y ocupados |
+| GET | `/workshops` | Talleres y cursos publicados que no terminaron ● |
 
 ### Paciente
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET · POST | `/me/patients` | Pacientes a cargo |
+| GET · POST | `/me/patients` | Pacientes a cargo. El alta exige los datos de R17 (`registerPatientSchema`) |
 | PATCH | `/me/patients/:id` | Editar datos de contacto |
 | GET | `/me/appointments?scope=upcoming\|past` | Mis turnos |
-| POST | `/me/appointments` | Reservar `{ professionalId, patientId, startsAt, specialtyId?, modality? }` |
+| POST | `/me/appointments` | Reservar `{ professionalId, patientId, startsAt, specialtyId?, kind?, modality? }`. Queda en `PENDING` |
 | GET | `/me/appointments/:id` | Detalle (pantalla de confirmación) |
 | POST | `/me/appointments/:id/cancel` | Cancelar (R4) |
 
@@ -474,31 +506,36 @@ book(@Body({ schema: bookAppointmentSchema }) body: BookAppointmentInput) { … 
 | GET | `/pro/agenda?date=` | Agenda del día |
 | GET | `/pro/agenda/week?start=` | Vista semanal |
 | GET · POST | `/pro/patients?q=` | Sus pacientes y alta rápida |
-| POST | `/pro/appointments` | Agendar `{ patientId, startsAt, repeatWeekly? }` |
+| GET | `/pro/requests` | Turnos en `PENDING`, el más próximo primero |
+| POST | `/pro/appointments` | Agendar `{ patientId, startsAt, kind?, durationMinutes?, repeat? }` |
 | GET | `/pro/appointments/:id` | Detalle |
 | POST | `/pro/appointments/:id/attendance` | `{ status: "ATTENDED" \| "ABSENT" }` |
-| POST | `/pro/appointments/:id/cancel` | Solo esta instancia |
+| POST | `/pro/appointments/:id/confirm` · `/:id/reject` | Aceptar o rechazar (R14) |
+| POST | `/pro/appointments/:id/cancel` | Solo esta instancia `{ requestedBy, waiveCharge?, reason? }` |
 | POST | `/pro/appointments/:id/reschedule` | `{ startsAt, scope: "this" \| "following" }` |
 | POST | `/pro/recurrences/:id/end` | Dejar de repetir `{ fromDate }` |
 | GET · POST · DELETE | `/pro/exceptions` · `/pro/exceptions/:id` | Bloqueos y vacaciones |
 | GET · PUT | `/pro/availability-rules` | PUT solo si `canEditAvailability` |
 
-### Recepción y administración
+### Panel
 
-| Recurso | Endpoints | RECEPTION | ADMIN |
-|---|---|---|---|
-| Dashboard | GET `/admin/dashboard?date=` | ✔ | ✔ |
-| Turnos | GET `/admin/appointments?professionalId=&specialtyId=&status=&from=&to=&page=` · POST · PATCH `/:id` · POST `/:id/cancel` · `/:id/reschedule` · `/:id/attendance` | ✔ | ✔ |
-| Agendas | GET `/admin/agenda?date=&view=day\|week` | ✔ | ✔ |
-| Turnos fijos | GET · POST `/admin/recurrences` · POST `/:id/end` | ✔ | ✔ |
-| Pacientes | GET · POST `/admin/patients` · PATCH `/:id` · GET `/:id/appointments` | ✔ | ✔ |
-| Salas | GET · POST `/admin/rooms` · PATCH `/:id` · GET `/admin/rooms/occupancy?at=` | ✔ | ✔ |
-| Feriados | GET · POST `/admin/holidays` · DELETE `/:date` | ✔ | ✔ |
-| Profesionales | GET · POST `/admin/professionals` · PATCH `/:id` · POST `/:id/invite` · PUT `/:id/availability-rules` · POST `/:id/activate` · `/:id/deactivate` | Solo lectura | ✔ |
-| Especialidades | GET · POST `/admin/specialties` · PATCH `/:id` | Solo lectura | ✔ |
-| Usuarios | GET · POST `/admin/users` · PATCH `/:id` | — | ✔ |
-| Configuración | GET · PUT `/admin/settings` | — | ✔ |
-| Auditoría | GET `/admin/audit?entity=&entityId=&page=` | — | ✔ |
+Todo `/admin` es solo para `ADMIN`.
+
+| Recurso | Endpoints |
+|---|---|
+| Dashboard | GET `/admin/dashboard?date=` |
+| Turnos | GET `/admin/appointments?professionalId=&specialtyId=&status=&charge=&from=&to=&page=` · POST · PATCH `/:id` · POST `/:id/confirm` · `/:id/reject` · `/:id/cancel` · `/:id/reschedule` · `/:id/attendance` |
+| Agendas | GET `/admin/agenda?date=&view=day\|week` |
+| Turnos fijos | GET · POST `/admin/recurrences` · POST `/:id/end` |
+| Pacientes | GET · POST `/admin/patients` · PATCH `/:id` · GET `/:id/appointments` |
+| Salas | GET · POST `/admin/rooms` · PATCH `/:id` · GET `/admin/rooms/occupancy?at=` |
+| Talleres | GET · POST `/admin/workshops` · PATCH `/:id` |
+| Feriados | GET · POST `/admin/holidays` · DELETE `/:date` |
+| Profesionales | GET · POST `/admin/professionals` · PATCH `/:id` · POST `/:id/invite` · PUT `/:id/availability-rules` · POST `/:id/activate` · `/:id/deactivate` |
+| Especialidades | GET · POST `/admin/specialties` · PATCH `/:id` |
+| Usuarios | GET · POST `/admin/users` · PATCH `/:id` |
+| Configuración | GET · PUT `/admin/settings` |
+| Auditoría | GET `/admin/audit?entity=&entityId=&page=` |
 
 ---
 
@@ -524,7 +561,7 @@ book(@Body({ schema: bookAppointmentSchema }) body: BookAppointmentInput) { … 
 - Contraseñas con **argon2id**. Mínimo 10 caracteres, sin reglas de composición.
 - Login, registro y recuperación llevan un límite propio: 5 intentos por minuto por IP y correo, con espera creciente.
 - Registro y recuperación responden igual exista o no el correo. En un centro terapéutico, confirmar que alguien tiene cuenta ya es revelar un dato sensible.
-- Profesionales y recepción **no se registran**: ADMIN los crea y reciben una invitación.
+- Profesionales y administradores **no se registran**: ADMIN los crea y reciben una invitación.
 - Enlaces por correo de un solo uso (`UserToken`): invitación 7 días, verificación 24 horas, recuperación 1 hora.
 - Si alguien se registra con el correo de un paciente cargado sin cuenta, se le ofrece vincularlo **recién después de verificar el correo**.
 
@@ -539,8 +576,11 @@ Dos capas, y siempre las dos:
 |---|---|
 | `PATIENT` | Sus pacientes a cargo y los turnos de ellos |
 | `PROFESSIONAL` | Sus turnos, series y bloqueos. Pacientes con los que tiene o tuvo turnos, **o que cargó ella** (si no, no podría agendar a un paciente nuevo) |
-| `RECEPTION` | Todo lo operativo. No gestiona usuarios, configuración ni auditoría |
-| `ADMIN` | Todo |
+| `ADMIN` | Todo el centro, desde `/admin` |
+
+**No hay recepción.** El documento técnico prevé un rol `RECEPTION`; en el centro no existe y se quitó. Las profesionales manejan sus agendas, y alguien con `ADMIN` ve el conjunto.
+
+**ADMIN que también atiende.** Es el caso probable en un centro chico. Los endpoints de `/pro` no piden el rol `PROFESSIONAL` sino tener un perfil `Professional` activo: un ADMIN con perfil usa las dos áreas con la misma cuenta.
 
 ---
 
@@ -550,12 +590,12 @@ Dos capas, y siempre las dos:
 
 | Ruta | Acceso | Pantalla |
 |---|---|---|
-| `/` · `/especialidades/[slug]` · `/profesionales/[id]` · `/equipo` | Público | Catálogo |
+| `/` · `/especialidades/[slug]` · `/profesionales/[id]` · `/equipo` · `/talleres` | Público | Catálogo |
 | `/login` · `/registro` · `/recuperar` | Público | Cuentas |
 | `/restablecer` · `/invitacion` · `/verificar` | Público, con token | Destino de los enlaces por correo (se crean en E3-06) |
 | `/reservar/[professionalId]` · `/reservar/confirmado/[id]` · `/mis-turnos` · `/perfil` | Paciente | Reservas |
-| `/pro` · `/pro/agendar?start=` · `/pro/turno/[id]` · `/pro/pacientes` · `/pro/bloquear` | Profesional | PWA |
-| `/admin` y sus secciones | Recepción, ADMIN | Panel |
+| `/pro` · `/pro/agendar?start=` · `/pro/turno/[id]` · `/pro/pacientes` · `/pro/bloquear` · `/pro/solicitudes` · `/pro/horarios` | Profesional | PWA |
+| `/admin` y sus secciones | ADMIN | Panel |
 
 ### Protección de rutas
 
@@ -584,9 +624,19 @@ Que alguien se atienda en un centro terapéutico ya es información sensible, au
 
 ### Minimización
 
-El MVP **no guarda** diagnósticos, motivo de consulta, notas de sesión ni historia clínica. Tampoco DNI, dirección ni obra social mientras el centro no los necesite. Antes de agregar un campo a `Patient` hay que poder responder quién lo usa y para qué.
+El MVP **no guarda** diagnósticos, notas de sesión, historia clínica ni dirección.
 
-Cuidado con los **textos libres**: `cancelReason` y `AvailabilityException.reason` pueden terminar con datos clínicos. Son opcionales, cortos, llevan una aclaración en pantalla y el motivo de un bloqueo nunca se muestra al paciente.
+El centro pidió tres datos que al principio se habían dejado afuera (D-10):
+
+| Dato | Para qué | Cuidados |
+|---|---|---|
+| DNI (`documentNumber`) | Identificar al paciente y detectar duplicados | Sin clave única: rechazar un DNI repetido le revelaría a cualquiera que esa persona ya es paciente. El aviso de duplicado lo ve solo ADMIN |
+| Obra social (`healthInsurance`) | Saber si la profesional trabaja con ella | — |
+| Motivo de derivación (`referralReason`) | Que la profesional decida si acepta la solicitud | **Dato de salud.** Lo ven la profesional, el de sus pacientes, y ADMIN (D-16). Se pide solo en la ficha: nunca en agendas, listados, correos, WhatsApp, logs ni `AuditLog` |
+
+Ninguna consulta de `Patient` se hace sin `select`: así `referralReason` no se filtra por accidente a un listado. **No cargar datos reales antes de cerrar E1-05.** Antes de agregar un campo a `Patient` hay que poder responder quién lo usa y para qué.
+
+Cuidado con los **textos libres**: `referralReason`, `cancelReason` y `AvailabilityException.reason` pueden terminar con datos clínicos. Son cortos, llevan una aclaración en pantalla y el motivo de un bloqueo nunca se muestra al paciente.
 
 ### Checklist técnico
 
@@ -606,7 +656,7 @@ Cuidado con los **textos libres**: `cancelReason` y `AvailabilityException.reaso
 | Backup diario cifrado fuera del servidor, con restauración probada | ○ E5-06 |
 | Dependencias al día (Renovate o Dependabot, `pnpm audit`) | ○ E3-07 |
 
-`AuditLog.before` y `after` guardan solo los campos que cambiaron, nunca el registro completo.
+`AuditLog.before` y `after` guardan solo los campos que cambiaron, nunca el registro completo. Si cambia `referralReason`, se registra que cambió, sin el texto.
 
 ### Marco legal (Argentina)
 
@@ -661,7 +711,7 @@ Cambios que hicieron falta para que funcione, o que los bocetos piden y el docum
 |---|---|---|
 | `DateTime` sin tipo nativo | `@db.Timestamptz(3)` | Sin eso Prisma crea `timestamp` sin zona y Postgres **rechaza** las constraints `EXCLUDE` |
 | `try/catch` por instancia al crear la serie | `INSERT … ON CONFLICT DO NOTHING` | El primer error aborta la transacción |
-| Los horarios avanzan de a `sessionMinutes` | Paso configurable, 60 por defecto | Los bocetos muestran sesiones de 50 min en punto |
+| Los horarios avanzan de a `sessionMinutes` | Paso configurable por profesional, 60 por defecto | Los bocetos muestran sesiones que empiezan en punto |
 | `availability` devuelve solo libres | Devuelve `FREE` y `TAKEN` | El boceto de reserva muestra los ocupados tachados |
 | R1 editable en `Setting` | Solo `APP_TIMEZONE` | Cambiarla con turnos cargados mueve todas las agendas |
 | Un tipo `CANCELLED` | `CANCELLED` y `CANCELLED_PROFESSIONAL` | La clave única impide dos correos del mismo tipo por turno |
@@ -669,3 +719,8 @@ Cambios que hicieron falta para que funcione, o que los bocetos piden y el docum
 | `url` en `schema.prisma` | `prisma.config.ts` | Prisma 7 la movió |
 | `POST /me/appointments` sin especialidad | `specialtyId` opcional, obligatorio si atiende más de una | `Appointment.specialtyId` no admite nulo |
 | Profesional ve pacientes con turnos | También los que cargó ella | Si no, no puede agendar al paciente nuevo |
+| R2 de 2 horas, R7 de 4 turnos | 48 horas, sin límite | Respuesta del centro |
+| La reserva web se confirma sola | Queda `PENDING` hasta que la profesional la acepta | Respuesta del centro (D-02) |
+| R13: feriados sin reserva online | Según la profesional | Respuesta del centro (D-03) |
+| Rol `RECEPTION` | No existe | En el centro no hay recepción |
+| Sin DNI, obra social ni motivo | Obligatorios para reservar por la web | Respuesta del centro (D-10) |

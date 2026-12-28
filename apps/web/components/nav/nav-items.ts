@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   Settings,
   SquareCheck,
+  Presentation,
   Tags,
   User,
   UserCog,
@@ -25,6 +26,7 @@ export const PATIENT_NAV: NavItem[] = [
   { href: '/', label: 'Inicio', icon: House },
   { href: '/mis-turnos', label: 'Mis turnos', icon: CalendarDays },
   { href: '/equipo', label: 'Equipo', icon: Users },
+  { href: '/talleres', label: 'Talleres', icon: Presentation },
   { href: '/perfil', label: 'Perfil', icon: User },
 ];
 
@@ -42,6 +44,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/profesionales', label: 'Profesionales', icon: Users },
   { href: '/admin/especialidades', label: 'Especialidades', icon: Tags },
   { href: '/admin/salas', label: 'Salas', icon: DoorOpen },
+  { href: '/admin/talleres', label: 'Talleres', icon: Presentation },
   { href: '/admin/estadisticas', label: 'Estadísticas', icon: ChartColumn },
   { href: '/admin/usuarios', label: 'Usuarios y permisos', icon: UserCog },
   { href: '/admin/configuracion', label: 'Configuración', icon: Settings },
