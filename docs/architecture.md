@@ -144,6 +144,7 @@ cetis/
 │  └─ docker-compose.prod.yml           ○ (E5-05)
 ├─ docs/
 │  ├─ architecture.md · backlog.md · database.md · mockup.md
+├─ .github/                             ● CI y Dependabot
 ├─ .env.example · .gitignore · .nvmrc · .editorconfig
 └─ package.json · pnpm-workspace.yaml · turbo.json
 ```
@@ -654,7 +655,7 @@ Cuidado con los **textos libres**: `referralReason`, `cancelReason` y `Availabil
 | HTTPS con certificado automático | ○ E5-05 |
 | Usuario de base con permisos mínimos, Postgres sin puerto público | ○ E5-05 |
 | Backup diario cifrado fuera del servidor, con restauración probada | ○ E5-06 |
-| Dependencias al día (Renovate o Dependabot, `pnpm audit`) | ○ E3-07 |
+| Dependencias al día | ● Dependabot, semanal · ○ alertas de seguridad, se activan en GitHub |
 
 `AuditLog.before` y `after` guardan solo los campos que cambiaron, nunca el registro completo. Si cambia `referralReason`, se registra que cambió, sin el texto.
 

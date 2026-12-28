@@ -113,7 +113,7 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 | E3-04 | Schema, migraciones, constraints y seed | M | ✅ |
 | E3-05 | Autenticación y autorización en la API | L | ⬜ |
 | E3-06 | Pantallas de cuenta (W7), `proxy.ts`, renovación de sesión | M | ⬜ |
-| E3-07 | CI en GitHub Actions y actualización de dependencias | S | ⬜ |
+| E3-07 | CI en GitHub Actions y actualización de dependencias | S | 🟡 |
 
 ### E3-05 · Autenticación y autorización
 
@@ -137,9 +137,9 @@ Registro, login, refresh, logout, recuperación, invitaciones, verificación de 
 
 ### E3-07 · CI
 
-- [ ] En cada pull request: lint, typecheck, formato, tests unitarios y de integración, build.
-- [ ] `main` no acepta cambios con la verificación en rojo.
-- [ ] Renovate o Dependabot activo, con `typescript` y `prisma` fijados según [architecture.md](architecture.md#versiones-fijadas-a-propósito).
+- [x] En cada pull request: lint, typecheck, formato, tests unitarios y de integración, build.
+- [ ] `main` no acepta cambios con la verificación en rojo. **Bloqueado:** el repositorio es privado y las reglas de rama necesitan GitHub Pro. Mientras tanto, es un acuerdo: no mergear en rojo.
+- [x] Dependabot activo, con `typescript` y `prisma` fijados según [architecture.md](architecture.md#versiones-fijadas-a-propósito).
 
 ---
 
