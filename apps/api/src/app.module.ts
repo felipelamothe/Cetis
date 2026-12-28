@@ -20,6 +20,7 @@ import { RoomsModule } from './modules/rooms/rooms.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SpecialtiesModule } from './modules/specialties/specialties.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WorkshopsModule } from './modules/workshops/workshops.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -49,6 +50,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ReportsModule,
     AuditModule,
     SettingsModule,
+    WorkshopsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

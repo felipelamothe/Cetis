@@ -20,12 +20,12 @@ export function BottomNav({ area }: { area: keyof typeof ITEMS }) {
         {ITEMS[area].map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
-            <li key={href} className="flex-1">
+            <li key={href} className="flex-auto">
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-16 flex-col items-center justify-center gap-1 font-bold text-muted',
+                  'flex min-h-16 flex-col items-center justify-center gap-1 font-bold whitespace-nowrap text-muted',
                   area === 'pro' ? 'text-base' : 'text-sm',
                   active && 'font-extrabold text-coral-strong',
                 )}

@@ -26,14 +26,36 @@ function required(name: string): string {
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const at = (hour: number, minute = 0) => hour * 60 + minute;
 
-const SPECIALTIES = [
+/** Duraciones que informó el centro. Las que no figuran usan 45 a 60, con entrevista de 60. */
+const SPECIALTIES: Prisma.SpecialtyCreateInput[] = [
   { name: 'Psicología', slug: 'psicologia' },
-  { name: 'Terapia ocupacional', slug: 'terapia-ocupacional' },
-  { name: 'Fonoaudiología', slug: 'fonoaudiologia' },
+  {
+    name: 'Terapia ocupacional',
+    slug: 'terapia-ocupacional',
+    minSessionMinutes: 45,
+    maxSessionMinutes: 45,
+    interviewMinutes: 60,
+  },
+  {
+    name: 'Fonoaudiología',
+    slug: 'fonoaudiologia',
+    minSessionMinutes: 30,
+    maxSessionMinutes: 45,
+    interviewMinutes: 45,
+  },
   { name: 'Psicopedagogía', slug: 'psicopedagogia' },
+  { name: 'Musicoterapia', slug: 'musicoterapia' },
+  { name: 'Rehabilitación visual', slug: 'rehabilitacion-visual' },
 ];
 
-const ROOMS = ['Sala 1', 'Sala 2', 'Sala 3', 'Sala 4'];
+/** Cuatro salas fijas por área y una compartida, también para talleres. */
+const ROOMS = [
+  'Sala de Terapia ocupacional',
+  'Sala de Psicología',
+  'Sala de Fonoaudiología',
+  'Sala de Psicopedagogía',
+  'Multiespacio',
+];
 
 /**
  * Feriados nacionales según la Ley 27.399, con los trasladables en su fecha de traslado.
@@ -70,30 +92,43 @@ interface DemoProfessional {
   room: string;
   modalities: Modality[];
   bio: string;
+  sessionMinutes?: number;
+  slotStepMinutes?: number;
+  minAge?: number;
+  maxAge?: number;
+  worksHolidays?: boolean;
+  acceptsInsurance?: boolean;
   /** Días ISO (1 = lunes) y franjas en minutos. */
   schedule: Array<{ weekdays: number[]; startMinute: number; endMinute: number }>;
 }
 
-/** Profesionales de los bocetos, sin superposición de salas entre sí. */
+/**
+ * Profesionales inventadas (las cinco primeras, de los bocetos), sin superposición de salas entre
+ * sí. Cubren los casos que pidió el centro: edades, obra social, feriados y sesiones de 30 minutos.
+ */
 const DEMO_PROFESSIONALS: DemoProfessional[] = [
   {
     email: 'alejandra.gonzalez@cetis.test',
     firstName: 'Alejandra',
     lastName: 'Gonzalez',
     specialty: 'terapia-ocupacional',
-    room: 'Sala 2',
-    modalities: ['IN_PERSON', 'VIRTUAL'],
-    bio: 'Terapista con orientación en niñez y adolescencia.',
-    schedule: [{ weekdays: [1, 2, 3, 4], startMinute: at(9), endMinute: at(17) }],
+    room: 'Sala de Terapia ocupacional',
+    modalities: ['IN_PERSON'],
+    bio: 'Terapista ocupacional. Atención temprana.',
+    maxAge: 3,
+    acceptsInsurance: true,
+    schedule: [{ weekdays: [1, 2, 3, 4], startMinute: at(7), endMinute: at(14) }],
   },
   {
     email: 'martina.sosa@cetis.test',
     firstName: 'Martina',
     lastName: 'Sosa',
     specialty: 'psicologia',
-    room: 'Sala 2',
+    room: 'Sala de Psicología',
     modalities: ['IN_PERSON', 'VIRTUAL'],
-    bio: 'Psicóloga. Atiende adolescentes y familias.',
+    bio: 'Psicóloga. Atiende personas adultas.',
+    minAge: 18,
+    worksHolidays: true,
     schedule: [
       { weekdays: [1, 2, 3, 4], startMinute: at(17), endMinute: at(20) },
       // Descanso al mediodía: dos franjas el mismo día.
@@ -106,19 +141,28 @@ const DEMO_PROFESSIONALS: DemoProfessional[] = [
     firstName: 'Diego',
     lastName: 'Paz',
     specialty: 'terapia-ocupacional',
-    room: 'Sala 1',
+    room: 'Sala de Terapia ocupacional',
     modalities: ['IN_PERSON'],
     bio: 'Terapista ocupacional. Integración sensorial.',
-    schedule: [{ weekdays: [1, 2, 3, 4, 5], startMinute: at(9), endMinute: at(15) }],
+    minAge: 4,
+    maxAge: 17,
+    schedule: [
+      { weekdays: [1, 2, 3, 4], startMinute: at(14), endMinute: at(19) },
+      { weekdays: [5], startMinute: at(9), endMinute: at(15) },
+    ],
   },
   {
     email: 'ana.rios@cetis.test',
     firstName: 'Ana',
     lastName: 'Ríos',
     specialty: 'fonoaudiologia',
-    room: 'Sala 3',
-    modalities: ['IN_PERSON', 'VIRTUAL'],
+    room: 'Sala de Fonoaudiología',
+    modalities: ['IN_PERSON'],
     bio: 'Fonoaudióloga. Lenguaje y comunicación infantil.',
+    sessionMinutes: 30,
+    slotStepMinutes: 30,
+    maxAge: 12,
+    acceptsInsurance: true,
     schedule: [{ weekdays: [2, 4], startMinute: at(9), endMinute: at(18) }],
   },
   {
@@ -126,10 +170,56 @@ const DEMO_PROFESSIONALS: DemoProfessional[] = [
     firstName: 'Laura',
     lastName: 'Vega',
     specialty: 'psicopedagogia',
-    room: 'Sala 4',
+    room: 'Sala de Psicopedagogía',
     modalities: ['IN_PERSON'],
     bio: 'Psicopedagoga. Acompañamiento escolar.',
     schedule: [{ weekdays: [1, 3, 5], startMinute: at(10), endMinute: at(18) }],
+  },
+  {
+    email: 'bruno.molina@cetis.test',
+    firstName: 'Bruno',
+    lastName: 'Molina',
+    specialty: 'musicoterapia',
+    room: 'Multiespacio',
+    modalities: ['IN_PERSON'],
+    bio: 'Musicoterapia individual para todas las edades.',
+    schedule: [{ weekdays: [1, 3], startMinute: at(14), endMinute: at(18) }],
+  },
+  {
+    email: 'carla.nunez@cetis.test',
+    firstName: 'Carla',
+    lastName: 'Núñez',
+    specialty: 'rehabilitacion-visual',
+    room: 'Multiespacio',
+    modalities: ['IN_PERSON'],
+    bio: 'Rehabilitación visual y orientación en la vida diaria.',
+    schedule: [{ weekdays: [2, 4], startMinute: at(9), endMinute: at(13) }],
+  },
+];
+
+/** Cartelera de ejemplo. El id fijo evita duplicarla al volver a correr el seed. */
+const DEMO_WORKSHOPS: Prisma.WorkshopCreateManyInput[] = [
+  {
+    id: 'demo-taller-musica',
+    kind: 'WORKSHOP',
+    title: 'Música y movimiento',
+    description: 'Un espacio grupal para explorar el ritmo, la voz y los instrumentos.',
+    audience: 'Niños de 6 a 10 años',
+    scheduleText: 'Viernes de 17 a 18:30',
+    startDate: date('2027-03-05'),
+    isPublished: true,
+  },
+  {
+    id: 'demo-curso-familias',
+    kind: 'COURSE',
+    title: 'Lenguaje en los primeros años',
+    description: 'Cuatro encuentros para familias sobre cómo acompañar el desarrollo del habla.',
+    audience: 'Familias y docentes',
+    scheduleText: 'Martes de 19 a 20:30',
+    modality: 'VIRTUAL',
+    startDate: date('2027-04-06'),
+    endDate: date('2027-04-27'),
+    isPublished: true,
   },
 ];
 
@@ -190,6 +280,12 @@ async function seedDemoProfessionals(): Promise<void> {
         title: 'Lic.',
         bio: demo.bio,
         modalities: demo.modalities,
+        sessionMinutes: demo.sessionMinutes,
+        slotStepMinutes: demo.slotStepMinutes,
+        minAge: demo.minAge,
+        maxAge: demo.maxAge,
+        worksHolidays: demo.worksHolidays,
+        acceptsInsurance: demo.acceptsInsurance,
         infoForPatients: 'Llegar 10 minutos antes de la primera sesión',
         defaultRoom: { connect: { id: room.id } },
         // Sin contraseña: todavía no aceptó la invitación.
@@ -216,6 +312,7 @@ try {
   await seedCatalog();
   if (process.env.SEED_DEMO === 'true' && process.env.NODE_ENV !== 'production') {
     await seedDemoProfessionals();
+    await prisma.workshop.createMany({ data: DEMO_WORKSHOPS, skipDuplicates: true });
   }
   console.log('Seed listo:', {
     usuarios: await prisma.user.count(),
@@ -225,6 +322,7 @@ try {
     horarios: await prisma.availabilityRule.count(),
     feriados: await prisma.holiday.count(),
     politicas: await prisma.setting.count(),
+    talleres: await prisma.workshop.count(),
   });
 } finally {
   await prisma.$disconnect();

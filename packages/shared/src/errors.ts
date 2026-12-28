@@ -17,16 +17,25 @@ export const ERROR_CODES = {
   SLOT_UNAVAILABLE: { status: 422, message: 'Ese horario no está disponible.' },
   LEAD_TIME_TOO_SHORT: {
     status: 422,
-    message: 'Ese horario está muy próximo. Elegí uno más adelante o llamá al centro.',
+    message: 'Ese horario está muy próximo. Elegí uno más adelante.',
   },
   BEYOND_HORIZON: { status: 422, message: 'Todavía no se puede reservar para esa fecha.' },
   MAX_UPCOMING_REACHED: {
     status: 422,
-    message: 'Llegaste al máximo de turnos reservados. Para sumar otro, contactá al centro.',
+    message: 'Llegaste al máximo de turnos reservados. Para sumar otro, contactá a la profesional.',
+  },
+  PATIENT_AGE_NOT_ACCEPTED: {
+    status: 422,
+    message: 'Esta profesional no atiende pacientes de esa edad.',
+  },
+  PATIENT_DATA_INCOMPLETE: {
+    status: 422,
+    message: 'Faltan datos del paciente. Completalos para poder reservar.',
   },
   CANCELLATION_WINDOW_CLOSED: {
     status: 422,
-    message: 'Falta poco para el turno. Para cancelarlo, contactá al centro.',
+    message:
+      'Falta poco para el turno y la sesión se abona igual. Para cancelarlo, contactá a la profesional.',
   },
   ATTENDANCE_TOO_EARLY: {
     status: 422,

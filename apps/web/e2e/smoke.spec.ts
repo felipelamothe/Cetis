@@ -4,7 +4,14 @@ test('el inicio muestra las especialidades que devuelve la API', async ({ page }
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('¿Con quién querés atenderte?');
-  for (const name of ['Psicología', 'Terapia ocupacional', 'Fonoaudiología', 'Psicopedagogía']) {
+  for (const name of [
+    'Psicología',
+    'Terapia ocupacional',
+    'Fonoaudiología',
+    'Psicopedagogía',
+    'Musicoterapia',
+    'Rehabilitación visual',
+  ]) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   }
 });
@@ -19,6 +26,15 @@ test('el inicio avisa si la API no responde y permite reintentar', async ({ page
   await page.unroute('**/api/v1/specialties');
   await page.getByRole('button', { name: 'Probar de nuevo' }).click();
   await expect(page.getByRole('link', { name: /Psicología/ })).toBeVisible();
+});
+
+test('Talleres se abre desde la barra y muestra la cartelera', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Talleres' }).click();
+
+  await expect(page).toHaveURL('/talleres');
+  await expect(page.getByRole('heading', { name: 'Música y movimiento' })).toBeVisible();
+  await expect(page.getByText('Desde el viernes 5 de marzo')).toBeVisible();
 });
 
 test('/pro se puede instalar y sus botones son grandes', async ({ page, request }) => {

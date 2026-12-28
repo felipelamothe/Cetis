@@ -6,6 +6,9 @@ import {
   apiErrorSchema,
   scheduleAppointmentSchema,
   specialtySummarySchema,
+  utcToLocal,
+  addDays,
+  workshopSchema,
 } from '@cetis/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -78,6 +81,29 @@ describe('GET /specialties', () => {
     expect(specialties).toEqual([
       expect.objectContaining({ slug: 'psicologia', professionalCount: 1 }),
     ]);
+  });
+});
+
+describe('GET /workshops', () => {
+  it('muestra solo los publicados que no terminaron, el más próximo primero', async () => {
+    const today = utcToLocal(new Date()).date;
+    const day = (offset: number) => new Date(`${addDays(today, offset)}T00:00:00Z`);
+    const base = { description: 'Texto', isPublished: true };
+    await prisma.workshop.createMany({
+      data: [
+        { ...base, title: 'Sin fecha' },
+        { ...base, title: 'Futuro', startDate: day(10) },
+        { ...base, title: 'Termina hoy', startDate: day(-5), endDate: day(0) },
+        { ...base, title: 'Terminó ayer', startDate: day(-5), endDate: day(-1) },
+        { ...base, title: 'Borrador', isPublished: false },
+      ],
+    });
+
+    const { body } = await request(app.getHttpServer()).get('/api/v1/workshops').expect(200);
+
+    const workshops = workshopSchema.array().parse(body);
+    expect(workshops.map((w) => w.title)).toEqual(['Termina hoy', 'Futuro', 'Sin fecha']);
+    expect(workshops[0]).toMatchObject({ endDate: today });
   });
 });
 
