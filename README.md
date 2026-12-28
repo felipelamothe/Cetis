@@ -12,12 +12,12 @@ Reemplaza la gestión por WhatsApp, llamadas y planillas con tres aplicaciones c
 
 ## Estado
 
-Está lista la **base técnica** (etapa 3, salvo autenticación y CI), ajustada a lo que respondió el centro en el [relevamiento](docs/backlog.md#decisiones-cerradas). De las pantallas del MVP están el inicio, en parte, y Talleres.
+Está lista la **base técnica** (etapa 3, salvo autenticación), ajustada a lo que respondió el centro en el [relevamiento](docs/backlog.md#decisiones-cerradas). De las pantallas del MVP están el inicio, en parte, y Talleres.
 
 | Funciona hoy | Falta |
 |---|---|
-| Monorepo, infraestructura local, lint, tests y build | Autenticación y permisos: es **lo próximo** (E3-05) |
-| Modelo de datos completo, con garantías contra turnos superpuestos | CI (E3-07) |
+| Monorepo, infraestructura local, lint, tests, build y CI en cada pull request | Autenticación y permisos: es **lo próximo** (E3-05) |
+| Modelo de datos completo, con garantías contra turnos superpuestos | Proteger `main` (E3-07): necesita un plan pago de GitHub |
 | API con validación, errores uniformes, Swagger y dos módulos públicos (`specialties`, `workshops`) | Los demás módulos del backend |
 | Reglas del centro (edades, cargos, datos obligatorios) como funciones con tests | Los endpoints que las aplican (E4.2 y E4.3) |
 | Web con design tokens, navegación de las tres áreas, e inicio y talleres conectados a la API | El resto de las pantallas: cada ruta indica qué ítem del backlog la resuelve |
@@ -150,6 +150,7 @@ El árbol completo, con lo que existe y lo previsto, está en [architecture.md](
 3. Copiá la estructura de `apps/api/src/modules/specialties`.
 4. Test de integración para cada regla que dependa de la base.
 5. `pnpm check` en verde y pull request.
+6. Mergear solo con el check `verificar` en verde. GitHub todavía no lo impide.
 
 Convenciones: código en inglés, textos de interfaz y documentación en español. Fechas, solo con `packages/shared/src/time.ts`.
 
