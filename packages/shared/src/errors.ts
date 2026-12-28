@@ -7,7 +7,12 @@ import { z } from 'zod';
 export const ERROR_CODES = {
   VALIDATION_ERROR: { status: 400, message: 'Revisá los datos ingresados.' },
   UNAUTHENTICATED: { status: 401, message: 'Tu sesión venció. Ingresá de nuevo.' },
-  INVALID_CREDENTIALS: { status: 401, message: 'El correo o la contraseña no son correctos.' },
+  /** También para un correo sin verificar o una cuenta desactivada: no se revela que existe. */
+  INVALID_CREDENTIALS: {
+    status: 401,
+    message:
+      'El correo o la contraseña no son correctos. Si recién creaste tu cuenta, abrí el enlace que te enviamos por correo.',
+  },
   FORBIDDEN: { status: 403, message: 'No tenés permiso para hacer esto.' },
   NOT_FOUND: { status: 404, message: 'No encontramos lo que buscás.' },
   CONFLICT: { status: 409, message: 'Ya existe un registro con esos datos.' },
@@ -41,6 +46,7 @@ export const ERROR_CODES = {
     status: 422,
     message: 'Vas a poder marcar la asistencia cuando empiece el turno.',
   },
+  INVALID_TOKEN: { status: 422, message: 'El enlace venció o ya se usó. Pedí uno nuevo.' },
   RATE_LIMITED: { status: 429, message: 'Demasiados intentos. Esperá un momento.' },
   INTERNAL: { status: 500, message: 'Algo salió mal. Probá de nuevo en unos minutos.' },
 } as const satisfies Record<string, { status: number; message: string }>;

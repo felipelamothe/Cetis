@@ -5,6 +5,8 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
 import { validateEnv } from './config/env.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -31,7 +33,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
       envFilePath: fileURLToPath(new URL('../../../.env', import.meta.url)),
       validate: validateEnv,
     }),
-    // Límite general por IP. Login, registro y recuperación llevan uno más estricto.
+    // Límite general por IP. Los endpoints de cuentas suman uno más estricto: AuthThrottleGuard.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ScheduleModule.forRoot(),
     PrismaModule,
@@ -53,7 +55,10 @@ import { PrismaModule } from './prisma/prisma.module.js';
     WorkshopsModule,
   ],
   providers: [
+    // En orden: límite de pedidos, sesión, rol. Todo endpoint exige sesión salvo los @Public().
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
 })

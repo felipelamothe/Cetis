@@ -111,15 +111,17 @@ cetis/
 │  │  │  ├─ common/
 │  │  │  │  ├─ errors/                  ● ApiException, errores de Postgres
 │  │  │  │  ├─ filters/                 ● formato uniforme de error
-│  │  │  │  ├─ guards/                  ○ JwtAuthGuard, RolesGuard (E3-05)
-│  │  │  │  └─ decorators/              ○ @Public, @Roles, @CurrentUser (E3-05)
+│  │  │  │  ├─ guards/                  ● JwtAuthGuard, RolesGuard
+│  │  │  │  ├─ decorators/              ● @Public, @Roles, @ProfessionalOnly, @CurrentUser
+│  │  │  │  └─ background/              ● trabajo después de responder
 │  │  │  └─ modules/
 │  │  │     ├─ health/                  ●
 │  │  │     ├─ specialties/             ● módulo de referencia, con endpoint y tests
 │  │  │     ├─ workshops/               ● cartelera pública de talleres y cursos
-│  │  │     └─ auth/ users/ patients/ professionals/ availability/ appointments/
+│  │  │     ├─ auth/                    ● cuentas y sesiones
+│  │  │     └─ users/ patients/ professionals/ availability/ appointments/
 │  │  │        recurrences/ rooms/ notifications/ reports/ audit/ settings/
-│  │  │                                 ● registrados, vacíos (E3-05 y E4.1 a E4.8)
+│  │  │                                 ● registrados, vacíos (E4.1 a E4.8); notifications ya envía correos
 │  │  └─ test/
 │  │     ├─ unit/                       ●
 │  │     └─ integration/                ● contra Postgres real
@@ -469,12 +471,12 @@ book(@Body({ schema: bookAppointmentSchema }) body: BookAppointmentInput) { … 
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| POST | `/auth/register` | Público | Registro de paciente |
+| POST | `/auth/register` | Público | Registro de paciente. No abre sesión: primero se verifica el correo |
 | POST | `/auth/login` | Público | Access token + cookie de refresh |
 | POST | `/auth/refresh` | Cookie | Renueva el access token |
-| POST | `/auth/logout` | Autenticado | Revoca el refresh token |
+| POST | `/auth/logout` | Cookie | Cierra la sesión, aunque el access token esté vencido |
 | POST | `/auth/forgot-password` | Público | Correo de recuperación |
-| POST | `/auth/reset-password` | Público | Nueva contraseña con token |
+| POST | `/auth/reset-password` | Público | Nueva contraseña con token. Cierra las demás sesiones y abre una |
 | POST | `/auth/accept-invite` | Público | La profesional o un ADMIN define su contraseña |
 | POST | `/auth/verify-email` | Público | Confirma el correo con token |
 | GET | `/auth/me` | Autenticado | Usuario actual |
@@ -553,6 +555,8 @@ Todo `/admin` es solo para `ADMIN`.
 
 - **Rotación.** Cada `/auth/refresh` revoca el token usado y entrega otro. Los 30 días se cuentan desde el último uso: una profesional que abre la app todas las semanas no vuelve a ingresar.
 - **Reutilización.** Un token ya revocado que reaparece indica robo: se revocan todas las sesiones del usuario. Excepción: si se revocó hace menos de 30 segundos son dos pestañas renovando a la vez. Responde 401 y el cliente reintenta una vez, porque la cookie ya es la nueva.
+- **Salir o cambiar la contraseña** borra las filas de `RefreshToken`; `revokedAt` queda solo para los tokens ya cambiados. Si se marcaran igual, un celular viejo que vuelve con su cookie parecería un robo y cerraría las sesiones buenas.
+- **Cambiar la contraseña** no anula los access token ya emitidos: valen hasta 15 minutos más.
 - **Recarga de página.** El access token vive en memoria y se pierde. La app llama a `/auth/refresh` al iniciar.
 - **Desactivar un usuario** lo saca enseguida: la estrategia JWT consulta `isActive` y `role` en cada pedido. Es una lectura por clave primaria.
 - **CSRF.** Solo `/auth/refresh` y `/auth/logout` usan la cookie. `SameSite=Lax`, método POST y verificación del header `Origin` los cubren.
@@ -560,17 +564,18 @@ Todo `/admin` es solo para `ADMIN`.
 ### Cuentas
 
 - Contraseñas con **argon2id**. Mínimo 10 caracteres, sin reglas de composición.
-- Login, registro y recuperación llevan un límite propio: 5 intentos por minuto por IP y correo, con espera creciente.
-- Registro y recuperación responden igual exista o no el correo. En un centro terapéutico, confirmar que alguien tiene cuenta ya es revelar un dato sensible.
+- Los endpoints de cuentas llevan un límite propio: por IP y correo, 5 intentos por minuto y 20 por hora; por IP, 30 por minuto. No hay un límite por correo solo, porque dejaría que alguien bloquee la cuenta de otra persona fallando a propósito. Se cuenta en memoria: con más de una réplica hay que pasarlo a la base o a Redis.
+- Registro y recuperación responden igual exista o no el correo. En un centro terapéutico, confirmar que alguien tiene cuenta ya es revelar un dato sensible. El trabajo se hace después de responder (`BackgroundTasks`), así tampoco lo delata la demora. Si el correo ya tenía cuenta, el aviso le llega a su dueño.
+- **Sin verificar el correo no se ingresa**, y el error es el mismo que con una contraseña incorrecta. Uno propio diría si el correo ya estaba registrado.
 - Profesionales y administradores **no se registran**: ADMIN los crea y reciben una invitación.
-- Enlaces por correo de un solo uso (`UserToken`): invitación 7 días, verificación 24 horas, recuperación 1 hora.
+- Enlaces por correo de un solo uso (`UserToken`): invitación 7 días, verificación 24 horas, recuperación 1 hora. Vale solo el último enviado. El token va después de `#`, que el navegador no manda al servidor: no queda en logs ni en `Referer`.
 - Si alguien se registra con el correo de un paciente cargado sin cuenta, se le ofrece vincularlo **recién después de verificar el correo**.
 
 ### Autorización
 
 Dos capas, y siempre las dos:
 
-1. **Rol**, en el controlador. Un guard global exige sesión en todo endpoint salvo los marcados `@Public()`, y `@Roles(...)` limita por rol. Olvidarse el decorador deja el endpoint cerrado, no abierto.
+1. **Rol**, en el controlador. Un guard global exige sesión en todo endpoint salvo los marcados `@Public()`, y `@Roles(...)` limita por rol. `@ProfessionalOnly()` exige un perfil profesional activo. Olvidarse el decorador deja el endpoint cerrado, no abierto.
 2. **Pertenencia**, en el servicio. La consulta filtra por dueño; no se busca por ID y se compara después. Un recurso ajeno responde 404.
 
 | Rol | Alcance |
@@ -643,14 +648,14 @@ Cuidado con los **textos libres**: `referralReason`, `cancelReason` y `Availabil
 
 | Control | Estado |
 |---|---|
-| Contraseñas con argon2id | ● en el seed · ○ registro (E3-05) |
+| Contraseñas con argon2id | ● |
 | `helmet`, CORS limitado a `WEB_ORIGIN` | ● |
-| Límite general de pedidos por IP | ● · ○ límite estricto en auth (E3-05) |
+| Límite general de pedidos por IP, y uno estricto en cuentas | ● |
 | Validación de toda entrada en el backend | ● infraestructura · cada endpoint declara su esquema |
 | Reservas duplicadas impedidas por la base | ● |
 | Logs sin datos personales | ● Los errores de base registran código y constraint. El detalle de Postgres incluye la fila completa |
 | La API no arranca en producción con secretos de ejemplo | ● |
-| Rol y pertenencia en cada endpoint | ○ E3-05 |
+| Rol y pertenencia en cada endpoint | ● sesión obligatoria y rol · la pertenencia se resuelve en cada servicio (E4) |
 | Auditoría de turnos, roles, usuarios y configuración | ○ E4.3-06 |
 | HTTPS con certificado automático | ○ E5-05 |
 | Usuario de base con permisos mínimos, Postgres sin puerto público | ○ E5-05 |

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
+import { MailService } from './mail.service.js';
 
-/** Correos transaccionales, recordatorios y registro de envíos. Backlog: E4.7. */
-@Module({})
+/** Envío de correos. Faltan la cola, las plantillas y los recordatorios. Backlog: E4.7. */
+@Module({ providers: [MailService], exports: [MailService] })
 export class NotificationsModule {}

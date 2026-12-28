@@ -12,17 +12,18 @@ Reemplaza la gestión por WhatsApp, llamadas y planillas con tres aplicaciones c
 
 ## Estado
 
-Está lista la **base técnica** (etapa 3, salvo autenticación), ajustada a lo que respondió el centro en el [relevamiento](docs/backlog.md#decisiones-cerradas). De las pantallas del MVP están el inicio, en parte, y Talleres.
+Está lista la **base técnica** (etapa 3, salvo las pantallas de cuenta), ajustada a lo que respondió el centro en el [relevamiento](docs/backlog.md#decisiones-cerradas). De las pantallas del MVP están el inicio, en parte, y Talleres.
 
 | Funciona hoy | Falta |
 |---|---|
-| Monorepo, infraestructura local, lint, tests, build y CI en cada pull request | Autenticación y permisos: es **lo próximo** (E3-05) |
+| Monorepo, infraestructura local, lint, tests, build y CI en cada pull request | Pantallas de ingreso y registro: es **lo próximo** (E3-06) |
 | Modelo de datos completo, con garantías contra turnos superpuestos | Proteger `main` (E3-07): necesita un plan pago de GitHub |
+| Cuentas en la API: registro, ingreso, sesiones, recuperación, invitaciones y permisos por rol | Alta de profesionales y administradores desde el panel (E4.1) |
 | API con validación, errores uniformes, Swagger y dos módulos públicos (`specialties`, `workshops`) | Los demás módulos del backend |
 | Reglas del centro (edades, cargos, datos obligatorios) como funciones con tests | Los endpoints que las aplican (E4.2 y E4.3) |
 | Web con design tokens, navegación de las tres áreas, e inicio y talleres conectados a la API | El resto de las pantallas: cada ruta indica qué ítem del backlog la resuelve |
 
-> `/pro` y `/admin` no piden contraseña todavía. No muestran datos, pero **no publicar el sitio antes de completar E3-05 y E3-06**.
+> La API ya exige sesión, pero las páginas `/pro` y `/admin` todavía se abren sin ingresar. No muestran datos; igual, **no publicar el sitio antes de completar E3-06**.
 
 ## Cómo funciona el centro
 
@@ -92,6 +93,16 @@ Funciona si el inicio muestra las seis especialidades: vienen de la base, a trav
 
 > **¿Ya lo tenías levantado antes del relevamiento?** Corré `pnpm db:reset`: borra tu base local y la recrea con las salas, especialidades y políticas nuevas.
 
+### Probar el ingreso
+
+Mientras no estén las pantallas, se prueba desde [Swagger](http://localhost:4000/api/docs):
+
+1. `POST /auth/login` con `admin@cetis.test` y `cetis-admin-local` (los de `.env.example`).
+2. Copiá el `accessToken`, tocá **Authorize** y pegalo.
+3. `GET /auth/me` devuelve quién sos.
+
+Las profesionales de ejemplo no tienen contraseña. Para darle una: `POST /auth/forgot-password` con su correo (`alejandra.gonzalez@cetis.test`), abrí el mensaje en [Mailpit](http://localhost:8025) y mandá a `POST /auth/reset-password` el token que está en el enlace, después de `#token=`.
+
 ### Si algo falla
 
 | Síntoma | Solución |
@@ -147,7 +158,7 @@ El árbol completo, con lo que existe y lo previsto, está en [architecture.md](
 
 1. Tomá un ítem del [backlog](docs/backlog.md) y creá una rama: `e4.2-01-calculo-horarios`.
 2. Si hay endpoint nuevo, empezá por su esquema en `packages/shared`.
-3. Copiá la estructura de `apps/api/src/modules/specialties`.
+3. Copiá la estructura de `apps/api/src/modules/specialties`. Todo endpoint exige sesión: sumá `@Roles('ADMIN')` en `/admin`, `@ProfessionalOnly()` en `/pro`, o `@Public()` si es abierto.
 4. Test de integración para cada regla que dependa de la base.
 5. `pnpm check` en verde y pull request.
 6. Mergear solo con el check `verificar` en verde. GitHub todavía no lo impide.
