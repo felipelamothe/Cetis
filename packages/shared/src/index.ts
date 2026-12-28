@@ -5,6 +5,7 @@ export * from './settings.js';
 export * from './time.js';
 export * from './whatsapp.js';
 export * from './schemas/common.js';
+export * from './schemas/auth.js';
 export * from './schemas/catalog.js';
 export * from './schemas/appointments.js';
 export * from './schemas/agenda.js';

@@ -111,7 +111,7 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 | E3-02 | Docker Compose con Postgres 16 y Mailpit | S | ✅ |
 | E3-03 | NestJS: módulos, Prisma, errores uniformes, validación, Swagger | M | ✅ |
 | E3-04 | Schema, migraciones, constraints y seed | M | ✅ |
-| E3-05 | Autenticación y autorización en la API | L | ⬜ |
+| E3-05 | Autenticación y autorización en la API | L | ✅ |
 | E3-06 | Pantallas de cuenta (W7), `proxy.ts`, renovación de sesión | M | ⬜ |
 | E3-07 | CI en GitHub Actions y actualización de dependencias | S | 🟡 |
 
@@ -119,17 +119,25 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 
 Registro, login, refresh, logout, recuperación, invitaciones, verificación de correo, `JwtAuthGuard`, `RolesGuard`.
 
-- [ ] Un endpoint sin `@Public()` responde 401 sin sesión, aunque nadie haya pensado en protegerlo.
-- [ ] El login con contraseña incorrecta y con correo inexistente da la misma respuesta, en un tiempo similar.
-- [ ] Cada refresh entrega un token nuevo y revoca el anterior. Reutilizar uno revocado hace más de 30 segundos cierra todas las sesiones del usuario.
-- [ ] Dos pestañas que renuevan a la vez no pierden la sesión.
-- [ ] Desactivar un usuario lo deja afuera en el pedido siguiente.
-- [ ] El sexto intento de login en un minuto responde 429.
-- [ ] Un enlace de invitación sirve una sola vez y vence a los 7 días.
-- [ ] Ni contraseñas ni tokens aparecen en los logs o en la base en claro.
+- [x] Un endpoint sin `@Public()` responde 401 sin sesión, aunque nadie haya pensado en protegerlo.
+- [x] El login con contraseña incorrecta y con correo inexistente da la misma respuesta, en un tiempo similar.
+- [x] Cada refresh entrega un token nuevo y revoca el anterior. Reutilizar uno revocado hace más de 30 segundos cierra todas las sesiones del usuario.
+- [x] Dos pestañas que renuevan a la vez no pierden la sesión.
+- [x] Desactivar un usuario lo deja afuera en el pedido siguiente.
+- [x] El sexto intento de login en un minuto responde 429.
+- [x] Un enlace de invitación sirve una sola vez y vence a los 7 días.
+- [x] Ni contraseñas ni tokens aparecen en los logs o en la base en claro.
+
+Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda para otros ítems:
+
+- Crear profesionales y administradores, y enviar o reenviar su invitación desde el panel: E4.1-03 y E4.1-05. El envío ya está (`AuthService.sendInvite`).
+- Vincular un paciente ya cargado con una cuenta: E4.6-07.
+- **Para producción hace falta un correo desde donde enviar.** Sin eso nadie puede registrarse, recuperar la contraseña ni aceptar una invitación. El centro no tiene dominio (E4.7-04): hasta tenerlo, sirve una casilla común con SMTP.
 
 ### E3-06 · Pantallas de cuenta
 
+- [ ] Existen `/verificar`, `/restablecer` e `/invitacion`. Leen el token de la dirección, después de `#`, y lo quitan de la barra.
+- [ ] Un 401 renueva la sesión una sola vez, aunque fallen varios pedidos juntos.
 - [ ] Con una sesión vigente, abrir `/pro` después de 20 días no pide contraseña.
 - [ ] Después de ingresar se vuelve a la página que se quería ver.
 - [ ] Cada rol cae en su área: paciente en `/`, profesional en `/pro`, ADMIN en `/admin`. Un ADMIN que también atiende pasa de `/admin` a `/pro` sin volver a ingresar.

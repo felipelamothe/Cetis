@@ -13,6 +13,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
+import { Public } from '../../src/common/decorators/auth.decorators.js';
 import { configureApp } from '../../src/configure-app.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { type Fixtures, createFixtures, slot, truncateAll } from './support.js';
@@ -20,6 +21,7 @@ import { type Fixtures, createFixtures, slot, truncateAll } from './support.js';
 let fx: Fixtures;
 
 /** Endpoint de prueba: crea el turno sin validar disponibilidad, para llegar a la base. */
+@Public()
 @Controller('test-appointments')
 class TestAppointmentsController {
   constructor(private readonly prisma: PrismaService) {}
