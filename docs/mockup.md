@@ -7,7 +7,9 @@ Especificación funcional y visual relevada de los dos PDF de bocetos:
 
 Cada pantalla tiene un código (W, P o A) que usan el [backlog](backlog.md) y las pantallas pendientes de la web. Las que no estaban en los bocetos se diseñaron después, a partir del documento técnico, en el [lienzo de pantallas](https://claude.ai/artifact/Via47LukVMbvh5UWWse9V8).
 
-> Los bocetos son anteriores a las [respuestas del centro](backlog.md#decisiones-cerradas). Los textos y comportamientos de este documento ya las incluyen. Los datos de ejemplo de las tablas (Sala 2, cantidad de profesionales) siguen siendo los del boceto.
+Los dos PDF ya están **corregidos** (diciembre de 2026): resuelven las [inconsistencias](#8-inconsistencias-de-los-bocetos-y-cómo-se-resuelven) y suman seis pantallas que faltaban: el paso 3 de la reserva, la agenda en feriado, el resultado al guardar una serie, la asistencia marcada, la confirmación de "Dejar de repetir" y el detalle de un turno en A1. Están en los archivos del proyecto, no en el repositorio, como "… (corregido).pdf". Si un PDF y este documento difieren, vale este documento.
+
+> Los bocetos originales son anteriores a las [respuestas del centro](backlog.md#decisiones-cerradas). Los textos y comportamientos de este documento ya las incluyen. Los datos de ejemplo de las tablas (Sala 2, cantidad de profesionales) siguen siendo los del boceto original.
 
 ## Índice
 
@@ -161,7 +163,7 @@ Mobile-first. Barra inferior fija: **Inicio · Mis turnos · Equipo · Talleres 
   | Musicoterapia | Nota musical | Coral claro | No figura |
   | Rehabilitación visual | Ojo | Gris | No figura |
 
-- **Tu próximo turno**, solo con sesión y si existe: bloque con día, número y mes; profesional; "T. Ocupacional · 10:00 hs · Sala 2"; estado. Toca y abre el detalle. Con varios pacientes a cargo, dice para quién es.
+- **Tu próximo turno**, solo con sesión y si existe: bloque con día, número y mes; profesional; "T. Ocupacional · 10:00 hs · Sala 2"; estado. Toca y abre el detalle. Con varios pacientes a cargo, dice para quién es. Debajo, **Reprogramar** (como en W6: un pendiente no lo ofrece, y fuera de plazo pasa a "No puedo ir") y **Cómo llegar**, que abre el mapa con la dirección del centro. En sesiones virtuales no aparece "Cómo llegar".
 
 **Datos:** `GET /specialties` · `GET /me/appointments?scope=upcoming`
 
@@ -196,6 +198,8 @@ Comportamiento:
 - Con **409** al enviar, avisa, vuelve al paso 2 con los horarios actualizados y conserva el día.
 - El paso 3 avisa la política de cancelación y que falta la confirmación de la profesional.
 - Si al paciente le faltan datos (R17), se piden ahí mismo sin perder el horario elegido.
+- Los días sin horarios se ven en gris y no se pueden elegir.
+- En el paso 3, un paciente fuera de las edades que atiende la profesional (R16) aparece deshabilitado y con el motivo. "Otra persona a mi cargo" agrega un paciente.
 
 **Los tres pasos.** 1: especialidad y profesional (W1, W5, W2). 2: fecha y horario (W3). 3: **¿Para quién es el turno?**, con el paciente, la modalidad si hay más de una, el resumen y el botón **Enviar solicitud**. El boceto pone "Confirmar reserva" en el paso 2; se reemplaza por "Continuar" (D-01).
 
@@ -204,8 +208,9 @@ Comportamiento:
 ### W4 · Solicitud enviada — `/reservar/confirmado/[id]`
 
 - Fondo coral con tilde, **"¡Solicitud enviada!"** y "Te avisamos cuando la profesional la confirme." El boceto dice "¡Turno reservado!": ese texto queda para cuando la acepta. La misma ruta muestra el estado actual.
-- Tarjeta: profesional y especialidad; **Fecha**, **Horario** ("10:00 a 10:50 hs"), **Modalidad**, **Sala**; aviso verde "Te recordaremos el turno 24 hs antes".
+- Tarjeta: profesional y especialidad; **Fecha**, **Horario** ("10:00 a 10:45 hs"), **Para** quién es, **Modalidad** y **Lugar**, con la sala y la dirección del centro; aviso verde "Te recordaremos el turno 24 hs antes" y el plazo con día y hora: "Cancelás sin cargo hasta el miércoles 16 a las 10:00."
 - **Enviarme el turno por WhatsApp**: abre WhatsApp con el turno escrito (E4.7-05). Si está pendiente, el texto lo aclara.
+- **Cómo llegar**, solo si es presencial.
 - **Agregar al calendario** (solo si está confirmado), **Volver al inicio** y, como enlace, **Cancelar o reprogramar**.
 
 Detalles: "Agregar al calendario" descarga un `.ics` con hora en UTC. El título es "Turno en Cetis", sin la especialidad: los calendarios suelen estar compartidos. El aviso de recordatorio no aparece si faltan menos de 24 h. En sesiones virtuales no hay sala.
@@ -267,7 +272,7 @@ Celular, letra grande. Barra inferior fija: **Agenda · Pacientes · Bloquear**.
 
 ### P1 · Mi agenda — `/pro`
 
-- Encabezado coral con isotipo y "Mi agenda". Selector de día: flecha anterior, **"Martes"** y "15 de diciembre", flecha siguiente. Tocar la fecha vuelve a hoy.
+- Encabezado coral con isotipo y "Mi agenda". Selector de día: flecha anterior, **"Martes"** y "15 de diciembre", flecha siguiente. Arriba a la derecha, botón **Hoy**.
 - Resumen: "6 pacientes · 3 horarios libres".
 - Una fila por horario, con la hora a la izquierda y una tarjeta:
 
@@ -290,9 +295,9 @@ Comportamiento:
 - Deslizar cambia de día, pero las flechas siempre están: el gesto solo no se descubre.
 - Los cancelados no se muestran y su horario vuelve a figurar libre.
 - Hoy, la lista se posiciona en el turno actual.
-- Día feriado: cinta con el nombre del feriado. No impide agendar.
+- Día feriado: cinta con el nombre del feriado y cuántos turnos fijos faltan confirmar ("Feriado: Inmaculada Concepción · 2 turnos fijos para confirmar"). No impide agendar.
 - Día sin atención: "Los viernes no atendés" y botón "Agendar igual".
-- Arriba a la derecha, acceso a la vista semanal (P6).
+- Junto a "Hoy", acceso a la vista semanal (P6). Falta dibujarlo.
 
 **Datos:** `GET /pro/agenda?date=`, se refresca al volver a la app y cada 60 s.
 
@@ -309,7 +314,7 @@ Comportamiento:
   | **FL** Facundo L. | "14 años · paciente nuevo" | Sin turnos anteriores |
 
 - **+ Paciente nuevo**, con borde punteado.
-- **"¿Se repite?"**: No, Todas las semanas o Cada 15 días. Debajo, en palabras, "Todos los martes a las 15:00". El boceto trae un interruptor con dos opciones; el centro también trabaja quincenal.
+- **"¿Se repite?"**: No, Cada semana o Cada 15 días. Debajo, en palabras, "Todos los martes a las 15:00" y hasta cuándo: "Se agendan 12 fechas, hasta el 2 de marzo. Después sigue solo, hasta que lo termines." El boceto trae un interruptor con dos opciones; el centro también trabaja quincenal.
 - **Duración**, con la habitual ya elegida. Se puede cambiar para ese paciente.
 - Botón fijo abajo: **✓ Guardar turno**.
 
@@ -319,6 +324,7 @@ Comportamiento:
 - "¿Se repite?" arranca en No. Sin fecha de nacimiento, se omite la edad.
 - "Guardar turno" se habilita al elegir paciente.
 - **Paciente nuevo**: nombre, apellido y un teléfono. Opcionales: fecha de nacimiento, y nombre y vínculo del responsable. Al guardar vuelve con el paciente elegido.
+- Si el paciente elegido **ya tiene un turno ese día**, avisa debajo de su nombre ("Felipe ya tiene turno ese día, a las 14:00. Podés agendarlo igual.") y deja seguir. Es el mismo aviso que en A3.
 - Con serie, si hubo fechas ocupadas o feriados a confirmar, se listan y hay que tocar "Entendido".
 - Con 409: "Ese horario acaba de ser reservado" y vuelve a la agenda actualizada.
 
@@ -326,19 +332,19 @@ Comportamiento:
 
 ### P3 · Turno — `/pro/turno/[id]`
 
-- Volver y "Turno". Tarjeta: iniciales, nombre, "8 años", **"Martes 15 de diciembre · 14:00 hs"**, chip "Paciente fijo · todos los martes 14 hs" y enlace azul **"Llamar a la mamá · [teléfono]"** (`tel:`).
+- Volver y "Turno". Tarjeta: iniciales, nombre, "8 años", **"Martes 15 de diciembre · 14:00 hs"**, chip "Paciente fijo · todos los martes 14 hs" y enlace azul **"Llamar a Lucía, su mamá"** (`tel:`).
 - **"¿Cómo fue la sesión?"** con dos botones grandes: **✓ Vino** (verde) y **✕ No vino** (gris).
 - Separadas, abajo: **Cambiar día u horario**, **Cancelar solo esta semana** y, como enlace, **Dejar de repetir este turno**.
 
 Comportamiento:
 
-- El texto de llamada sale de `guardianRelationship`: "a la mamá", "al papá", "al responsable". Sin responsable, "Llamar a Felipe".
+- El texto de llamada sale de `guardianName` y `guardianRelationship`, igual que en P4: "Llamar a Lucía, su mamá". Sin nombre cargado, "Llamar a la mamá", "al papá" o "al responsable". Sin responsable, "Llamar a Felipe".
 - Si está pendiente, en lugar de la asistencia muestra **✓ Aceptar turno** y **Rechazar**, con el motivo de derivación y la obra social del paciente. Rechazar pide confirmación y un motivo opcional, que el paciente ve.
 - Cancelar pregunta quién lo pidió: "¿Lo pidió el paciente?". Si fue el paciente y faltan menos de 24 h, avisa "La sesión se abona" y permite no cobrarla.
 - Marcar "No vino" avisa "La sesión queda para abonar".
 - Junto a la llamada, **Escribir por WhatsApp** con el mensaje ya redactado (E4.7-05).
 - Antes del inicio (R10), en lugar de los botones dice "Vas a poder marcar la asistencia cuando empiece el turno".
-- Marcada la asistencia, se puede corregir el mismo día.
+- Marcada la asistencia, los dos botones se reemplazan por la respuesta ("Vino") con **Cambiar**, y debajo "Lo podés corregir hasta el final del día."
 - En un turno único, los textos son "Cancelar turno" y no aparece "Dejar de repetir".
 - **Cambiar día u horario** en un turno fijo pregunta primero: "¿Solo esta vez o de acá en adelante?".
 - Confirmaciones:
@@ -419,7 +425,7 @@ Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especia
   | 11:00 | Emma C. | Lic. Laura Vega | Psicopedagogía | Sala 4 | Pendiente |
   | 11:30 | Joaquín D. | Lic. Ana Ríos | Fonoaudiología | Sala 3 | Confirmado |
 
-  Al tocar una fila se abre un panel lateral con el detalle y las acciones: confirmar asistencia, reprogramar, cancelar.
+  Al tocar una fila se abre un panel lateral con el detalle y las acciones: confirmar o rechazar si está pendiente, marcar asistencia desde que empieza, reprogramar y cancelar. Los pendientes se destacan con la fila en ámbar. Las solicitudes web vencen 24 h antes (R14), así que hoy solo puede haber pendientes por feriado: las de otros días se ven en "Para revisar".
 - **Turnos por especialidad:** barras horizontales. En el boceto, Psicología 16, Terapia ocupacional 11, Fonoaudiología 9 y Psicopedagogía 6, que suman los 42 del día. Escala desde cero, relativa a la mayor.
 - **Salas ahora:** una tarjeta por sala. Ocupada, en coral suave con la especialidad ("Ocupada · TO"); libre, en verde, con la hora del próximo turno ("Libre hasta 11:00") o "Libre" si no hay más. Un turno marcado ausente libera la sala.
 - **Para revisar**, solo si hay algo: solicitudes sin responder, fechas de turnos fijos que chocaron, correos que fallaron y turnos futuros de profesionales inactivas. No está en el boceto; sin este lugar, esos avisos no los ve nadie.
@@ -578,6 +584,8 @@ En pantalla: "Se agendaron 11 de 12 fechas. El martes 2/2 ya estaba ocupado. El 
 
 | Pantalla | Falta |
 |---|---|
+| W1, W4 | La dirección del centro, para mostrarla y para "Cómo llegar". Falta que la pase el centro |
+| P2 | Saber si el paciente ya tiene un turno ese día, como en A3 |
 | P4 | `GET` y `PATCH /pro/patients/:id`, para la ficha y "Corregir datos" |
 | P5 | Que `POST /pro/exceptions` devuelva los turnos que quedan adentro, y poder cancelarlos en el mismo pedido |
 | P7 | Editar el perfil propio: feriados, edades y WhatsApp. Hoy solo está `PUT /pro/availability-rules` |
@@ -605,7 +613,7 @@ En pantalla: "Se agendaron 11 de 12 fechas. El martes 2/2 ya estaba ocupado. El 
 
 ## 8. Inconsistencias de los bocetos y cómo se resuelven
 
-Los datos de ejemplo se contradicen en algunos puntos. Conviene corregirlos antes de mostrar el prototipo al centro.
+Los datos de ejemplo de los bocetos originales se contradecían en algunos puntos. Todo lo de esta tabla ya está resuelto en los PDF corregidos.
 
 | En el boceto | Problema | Resolución |
 |---|---|---|
@@ -618,4 +626,10 @@ Los datos de ejemplo se contradicen en algunos puntos. Conviene corregirlos ante
 | W2: "Cancelación **sin cargo** hasta 24 hs antes" | Correcto: el centro confirmó que después se abona (D-08) | "Cancelación sin cargo hasta 24 hs antes. Después, la sesión se abona" |
 | W1: campana · W2: corazón | No hay notificaciones en la app ni favoritos en el alcance | No se incluyen en el MVP |
 | Todas: Sala 1 a Sala 4 y cuatro especialidades | El centro tiene cinco salas, con nombre de área, y seis especialidades | Los datos reales están en el seed |
-| A1: "Sala 3 · Libre hasta 11:00" | En la tabla, el próximo turno de la Sala 3 es 11:30 | Ejemplo a corregir |
+| A1: "Sala 3 · Libre hasta 11:00" | En la tabla, el próximo turno de la Sala 3 es 11:30 | "Libre hasta 11:30" |
+| W2 a W4: sesión de 50 min | Terapia ocupacional trabaja con sesiones de 45 (D-04) | 45 min; el turno va de 10:00 a 10:45 |
+| W2: "Sobre mí" habla de ansiedad y vínculos familiares | Es un texto de psicología | Texto provisorio de terapia ocupacional; el real lo escribe cada profesional |
+| W2: la foto tapa el título "Perfil profesional" | Error de maquetado | Foto más chica |
+| P1: barras de desplazamiento del navegador a la vista | Error de captura | Se quitaron |
+| P1 y P2: a Felipe G., que viene a las 14:00, se lo agenda también a las 15:00 | Podía ser un error y nada lo avisaba | Aviso de turno el mismo día |
+| A1: "en 16 profesionales" y "18 ya atendidos" a las 10:35 | El centro tiene 14 profesionales; con cinco salas, 18 a esa hora no entran | "en 14 profesionales" y "12 ya atendidos" |

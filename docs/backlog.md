@@ -92,7 +92,7 @@ No queda ninguna abierta. Lo que falta para avanzar son datos y trámites: ver [
 
 | ID | Tarea | Criterio de aceptación |
 |---|---|---|
-| E2-01 🟡 | Relevar los bocetos | Pantallas, tokens e inconsistencias en [mockup.md](mockup.md) ✅. Falta corregir el prototipo |
+| E2-01 ✅ | Relevar los bocetos | Pantallas, tokens e inconsistencias en [mockup.md](mockup.md). Los dos PDF se corrigieron y tienen el visto bueno |
 | E2-02 ✅ | Diseñar las pantallas sin boceto | W5 a W10, P4 a P8 y A2 a A12 tienen diseño o referencia acordada. Especificadas en [mockup.md](mockup.md) |
 | E2-03 ⬜ | Prueba de usabilidad con una o dos profesionales | Sin ayuda: agendan a un paciente fijo, marcan asistencia y cancelan una semana |
 | E2-04 ✅ | Isotipo en SVG | El de los bocetos, en `apps/web/public/icons/isotipo.svg`. Reemplazó los íconos provisorios de `apps/web/public/icons` y `app/icon.png` |
