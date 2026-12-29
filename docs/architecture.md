@@ -348,7 +348,9 @@ stateDiagram-v2
 
 Es **cancelar y crear en la misma transacción**, en ese orden. Cancelar primero libera el horario, así que se puede mover un turno de 14:00 a 14:30 sin que choque consigo mismo. Si el nuevo horario está ocupado, se revierte todo y el turno original queda intacto.
 
-El turno nuevo guarda `rescheduledFromId`. Con eso se arma el historial, se cuenta "reasignados" en el dashboard y se manda un solo correo (`RESCHEDULED`) en lugar de una cancelación más una confirmación.
+El turno nuevo guarda `rescheduledFromId`. Con eso se arma el historial, se cuentan los "reprogramados" del dashboard y se manda un solo correo (`RESCHEDULED`) en lugar de una cancelación más una confirmación.
+
+**No genera cargo**, aunque falten menos de 24 h: lo hace la profesional (D-18). El turno original se cancela con `chargeReason` nulo, sin pasar por `chargeOnCancellation()`.
 
 ---
 
@@ -387,7 +389,7 @@ Para cada serie activa genera las fechas posteriores a `generatedUntil`, hasta h
 | **Cancelar solo esta semana** | Esa instancia pasa a `CANCELLED`. La serie sigue. |
 | **Cambiar día u horario** → solo esta vez | Cancela la instancia y crea un turno suelto (`source = PRO_APP`, `rescheduledFromId`). |
 | **Cambiar día u horario** → de acá en adelante | La serie actual termina el día anterior, se cancelan sus instancias futuras y se crea otra serie desde esa fecha. |
-| **Dejar de repetir este turno** | `endDate` = día anterior a `fromDate`; se cancelan las instancias `CONFIRMED` o `PENDING` desde `fromDate`. Si no quedan futuras, `isActive = false`. |
+| **Dejar de repetir este turno** | El turno abierto se mantiene: la app manda `fromDate` = día siguiente (D-11). `endDate` = día anterior a `fromDate`; se cancelan las instancias `CONFIRMED` o `PENDING` desde `fromDate`. Si no quedan futuras, `isActive = false`. |
 | **Vacaciones** | Al crear el bloqueo, la API devuelve los turnos que caen adentro y ofrece cancelarlos con aviso a los pacientes. Nunca los cancela sola. |
 
 ---
@@ -434,12 +436,12 @@ Los tres de cuentas **no pasan por la cola**. Llevan un token que en la base sol
 
 ### Recordatorios
 
-Cada 15 minutos se buscan turnos `CONFIRMED` con `startsAt` entre `now + 23h45m` y `now + 24h` sin un `NotificationLog` de tipo `REMINDER`. El alta usa `ON CONFLICT DO NOTHING` sobre `@@unique([appointmentId, type, channel])`, y por eso correr dos veces no duplica.
+Cada 15 minutos se buscan turnos `CONFIRMED` con `startsAt` entre `now + 20h` y `now + 24h` sin un `NotificationLog` de tipo `REMINDER`. El alta usa `ON CONFLICT DO NOTHING` sobre `@@unique([appointmentId, type, channel])`, y por eso correr dos veces no duplica.
 
 Dos consecuencias de esa ventana:
 
-- Un turno reservado con menos de 24 h no recibe recordatorio. Es razonable: acaba de recibir la confirmación.
-- Si la API está caída más de 15 minutos, los recordatorios de ese lapso **se pierden**. Conviene ampliar el límite inferior a `now + 20h`: la clave única ya evita duplicados, así que el único efecto es recuperar los atrasados. Está como decisión abierta en el [backlog](backlog.md#decisiones-pendientes) (D-07).
+- Un turno creado con menos de 20 h no recibe recordatorio. Es razonable: acaba de recibir la confirmación. Entre 20 y 24 h, lo recibe enseguida.
+- Si la API está caída hasta unas 4 horas, los recordatorios de ese lapso salen al volver (D-07). Los de una caída más larga se pierden en parte.
 
 ---
 

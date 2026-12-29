@@ -89,7 +89,7 @@ El documento técnico presenta el schema como "borrador inicial". Estos son los 
 
 | Agregado | Para qué |
 |---|---|
-| `Appointment.rescheduledFromId` | "Guardando la referencia" al reprogramar. También alimenta "2 reasignados" del dashboard |
+| `Appointment.rescheduledFromId` | "Guardando la referencia" al reprogramar. También alimenta "2 reprogramados" del dashboard |
 | `UserToken` | Invitaciones, recuperación de contraseña y verificación de correo. Guarda solo el hash |
 | `User.firstName`, `User.lastName` | "Hola, Lucía" |
 | `User.emailVerifiedAt` | Vincular de forma segura un paciente cargado sin cuenta |
@@ -756,7 +756,7 @@ FROM "Appointment" a
 JOIN "Patient" p ON p.id = a."patientId"
 LEFT JOIN "User" u ON u.id = p."accountUserId"
 WHERE a.status = 'CONFIRMED'
-  AND a."startsAt" >  now() + interval '23 hours 45 minutes'
+  AND a."startsAt" >  now() + interval '20 hours'
   AND a."startsAt" <= now() + interval '24 hours'
   AND coalesce(u.email, p.email) IS NOT NULL
 ON CONFLICT ("appointmentId", type, channel) DO NOTHING;
