@@ -95,7 +95,7 @@ No queda ninguna abierta. Lo que falta para avanzar son datos y trámites: ver [
 | E2-01 🟡 | Relevar los bocetos | Pantallas, tokens e inconsistencias en [mockup.md](mockup.md) ✅. Falta corregir el prototipo |
 | E2-02 ⬜ | Diseñar las pantallas sin boceto | W5 a W10, P4 a P8 y A2 a A12 tienen diseño o referencia acordada |
 | E2-03 ⬜ | Prueba de usabilidad con una o dos profesionales | Sin ayuda: agendan a un paciente fijo, marcan asistencia y cancelan una semana |
-| E2-04 ⬜ | Isotipo en SVG | Reemplaza los íconos provisorios de `apps/web/public/icons` y `app/icon.png` |
+| E2-04 ✅ | Isotipo en SVG | El de los bocetos, en `apps/web/public/icons/isotipo.svg`. Reemplazó los íconos provisorios de `apps/web/public/icons` y `app/icon.png` |
 | E2-05 ✅ | Cerrar modelo y contratos | Schema y contratos, ajustados a las [decisiones cerradas](#decisiones-cerradas) |
 
 ---
