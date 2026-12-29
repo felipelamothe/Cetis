@@ -136,7 +136,7 @@ cetis/
 │     ├─ components/                    ● ui/, nav/, specialty-grid, workshop-list
 │     ├─ lib/api-client.ts              ●
 │     ├─ proxy.ts                       ○ redirección por rol (E3-06)
-│     ├─ public/manifest.webmanifest    ● con íconos provisorios
+│     ├─ public/manifest.webmanifest    ● con el isotipo en icons/
 │     └─ e2e/                           ● prueba de humo
 ├─ packages/
 │  ├─ shared/                           ● Zod, enums, códigos de error, políticas, reglas, fechas, WhatsApp

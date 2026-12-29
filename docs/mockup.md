@@ -48,6 +48,10 @@ El contraste se calcula con la fórmula de WCAG 2. AA exige 4,5:1 en texto norma
 
 `coral-soft`, `coral-wash`, `bg-admin` y `line-strong` no están en el documento técnico. Los tres primeros salen de los bocetos. `line-strong` se agregó porque el borde punteado de "Libre · Agendar" tiene 1,5:1 en el boceto, y es el control principal de la agenda.
 
+### Isotipo
+
+El de los bocetos: persona, corazón, globo de diálogo y mano en un solo trazo blanco sobre `coral-logo`. El SVG es `apps/web/public/icons/isotipo.svg`, calcado de los PDF. De ahí salen los PNG de esa carpeta y `app/icon.png`. `icon-maskable-512` y `apple-touch-icon` llevan el fondo hasta el borde, porque el celular recorta las esquinas.
+
 ### Estados
 
 | Estado | Fondo | Texto | Contraste | También se usa en |
