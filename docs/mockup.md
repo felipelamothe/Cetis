@@ -5,7 +5,7 @@ Especificación funcional y visual relevada de los dos PDF de bocetos:
 - **"Cetis – Boceto de la app.pdf"**: W1 a W4 (pacientes) y A1 (administración).
 - **"Cetis – Boceto de la app-selection.pdf"**: P1 a P3 (profesionales).
 
-Cada pantalla tiene un código (W, P o A) que usan el [backlog](backlog.md) y las pantallas pendientes de la web. Las que no están dibujadas se marcan **sin boceto** y se definen acá a partir del documento técnico.
+Cada pantalla tiene un código (W, P o A) que usan el [backlog](backlog.md) y las pantallas pendientes de la web. Las que no estaban en los bocetos se diseñaron después, a partir del documento técnico, en el [lienzo de pantallas](https://claude.ai/artifact/Via47LukVMbvh5UWWse9V8).
 
 > Los bocetos son anteriores a las [respuestas del centro](backlog.md#decisiones-cerradas). Los textos y comportamientos de este documento ya las incluyen. Los datos de ejemplo de las tablas (Sala 2, cantidad de profesionales) siguen siendo los del boceto.
 
@@ -212,16 +212,52 @@ Detalles: "Agregar al calendario" descarga un `.ics` con hora en UTC. El título
 
 **Datos:** `GET /me/appointments/:id`
 
-### Sin boceto
+### Diseñadas después del boceto (W5 a W10)
 
-| Código | Pantalla | Contenido |
-|---|---|---|
-| **W5** | `/especialidades/[slug]` | Descripción y tarjetas de profesionales: foto, nombre, modalidades, próximo disponible |
-| **W6** | `/mis-turnos` | Pestañas "Próximos" y "Anteriores". Filtro por paciente si hay varios. Cancelar con confirmación; fuera de plazo, ofrece escribirle a la profesional por WhatsApp. En cada turno, el botón para enviárselo por WhatsApp. "Reprogramar" en el MVP es cancelar y volver a W3 con la misma profesional |
-| **W7** | `/login`, `/registro`, `/recuperar` | Registro: nombre, apellido, correo, contraseña y aceptación de términos y privacidad (casilla sin marcar, con enlaces). Después pregunta "¿El turno es para vos o para alguien a tu cargo?" y pide los datos del paciente: nacimiento, DNI, obra social ("Particular" si no tiene), motivo de derivación y teléfono. Si es menor, en lugar del teléfono pide adulto referente, con vínculo y teléfono |
-| **W8** | `/perfil` | Datos de la cuenta, **pacientes a cargo** (agregar, editar, vínculo), cambiar contraseña, cerrar sesión, privacidad |
-| **W9** | `/equipo` | Todas las profesionales, con filtro por especialidad y edad del paciente. Es la pestaña "Equipo" |
-| **W10** ✅ | `/talleres` | Talleres y cursos publicados que no terminaron: tipo, modalidad, título, descripción, a quién está dirigido, día y horario, fechas. Sin inscripción online: "Para participar, consultá en el centro" |
+Dibujadas en el [lienzo de pantallas](https://claude.ai/artifact/Via47LukVMbvh5UWWse9V8), página "Pacientes". Es privado: lo ve quien tenga acceso. Lo que define cada una está acá.
+
+#### W5 · Profesionales de una especialidad — `/especialidades/[slug]`
+
+- Encabezado coral con volver y el nombre de la especialidad. Debajo, su descripción.
+- **¿Para quién es?**, solo con sesión: un botón por paciente a cargo, con la edad, y "Todos". Sin sesión no aparece.
+- Tarjeta por profesional: iniciales o foto, nombre, chips (modalidades, edades, "Obra social"), próximo disponible y **Ver perfil**.
+- Quien no atiende la edad elegida va al final, en gris y con el motivo: "No atiende a los 2 años de Olivia." No se oculta.
+- Vacío: "Todavía no hay profesionales publicadas en esta especialidad."
+
+#### W6 · Mis turnos — `/mis-turnos`
+
+- Pestañas **Próximos** y **Anteriores**. Filtro por paciente si hay más de uno.
+- Tarjeta: día en un bloque ("Hoy" si corresponde), paciente, estado, profesional, especialidad, hora y modalidad.
+- Acciones: **Enviarme el turno por WhatsApp**, **Reprogramar** y **Cancelar**. Un pendiente no ofrece reprogramar y dice "Falta que la profesional lo confirme."
+- **Un turno fijo no llena la lista.** Se muestran los dos próximos y una tarjeta "Felipe tiene turno fijo", con "Ver las próximas 10 fechas".
+- **Cancelar** confirma con día, hora y profesional. Si es fijo aclara "Los demás martes siguen igual", y siempre dice si se abona.
+- **Fuera de plazo** (R5), la tarjeta cambia esas acciones por "No puedo ir", que explica que la sesión se abona y abre WhatsApp con la profesional.
+- **Anteriores** dice qué pasó: "No vino. La sesión se abona", "Lo canceló el centro. No se abona", o el texto de solicitud vencida con "Elegir otro horario".
+
+#### W7 · Cuenta — `/login`, `/registro`, `/recuperar`, `/verificar`, `/restablecer`, `/invitacion`
+
+- Sin barra inferior. "Cetis" arriba y una sola acción principal.
+- Si viene de elegir horario, `/login` lo recuerda: "Tu horario sigue elegido: jueves 17 de diciembre, 10:00 hs."
+- **Registro en dos pasos, con el correo en el medio:** 1, la cuenta y la casilla de términos sin marcar; después, "Revisá tu correo"; 2, los datos del paciente. Ni registrarse ni verificar abren sesión: el enlace lleva a `/login`, con "Tu correo ya está confirmado. Ingresá para seguir.", y de ahí al paso 2.
+- "Revisá tu correo" aclara que el horario **todavía no está reservado**. El enlace puede abrirse en otro navegador: el horario elegido tiene que viajar en él.
+- Paso 2: "Para mí" o "Alguien a mi cargo". Al cargar un nacimiento de menor aparece **Adulto referente** en lugar del teléfono. Los errores van debajo de cada campo.
+- `/recuperar` responde lo mismo exista o no la cuenta.
+- `/restablecer` e `/invitacion` comparten pantalla: una contraseña, "Mostrar la contraseña" y entrar.
+
+#### W8 · Perfil — `/perfil`
+
+- Cuenta con su correo verificado o no; **Pacientes a cargo**, con "Editar", "Agregar paciente" y aviso si faltan datos para reservar (R17); datos, contraseña, privacidad y **Cerrar sesión**.
+- Al editar un paciente se cambian obra social, adulto referente y teléfono. Nombre, nacimiento y DNI se corrigen en el centro.
+
+#### W9 · Equipo — `/equipo`
+
+- Buscador, "¿Para quién es?" y especialidad. Las tarjetas son las de W5, con la especialidad.
+- Con un paciente elegido, dos grupos: "Atienden a Felipe" y, al final y en texto, "No atienden su edad".
+- Sin sesión, en lugar del paciente se elige la edad.
+
+#### W10 · Talleres y cursos — `/talleres` ✅
+
+Ya implementada (E4.6-08). La pantalla actual es la referencia.
 
 ---
 
@@ -312,15 +348,43 @@ Comportamiento:
 
 **Datos:** `GET /pro/appointments/:id` · `POST …/confirm` · `…/reject` · `…/attendance` · `…/cancel` · `…/reschedule` · `POST /pro/recurrences/:id/end`
 
-### Sin boceto
+### Diseñadas después del boceto (P4 a P8)
 
-| Código | Pantalla | Contenido |
-|---|---|---|
-| **P4** | `/pro/pacientes` | Lista con el mismo formato que P2. Al tocar: contacto, próximos turnos, llamar, agendar |
-| **P5** | `/pro/bloquear` | "¿Qué querés bloquear?": un rato, un día, vacaciones. Desde, hasta, motivo opcional ("No pongas datos de pacientes"). Si hay turnos adentro, los lista y ofrece cancelarlos con aviso. Abajo, los bloqueos vigentes |
-| **P6** | `/pro/semana` | Siete días con cantidad de turnos y libres. Al tocar uno, abre P1 |
-| **P7** | `/pro/horarios` | Horarios de atención por día. Cada franja dice si "Se ofrece en la web" o es "Solo para mí". También si atiende feriados y qué edades, y su WhatsApp para pacientes. Solo con `canEditAvailability`, que viene activado |
-| **P8** | `/pro/solicitudes` | Reservas web y feriados sin responder, la más próxima primero: paciente, edad, fecha, sesión o entrevista. Cada una dice hasta cuándo se puede responder ("Respondé antes del lunes a las 14:00"). Aceptar en un toque, y después ofrece **Avisarle por WhatsApp**; rechazar confirma |
+Dibujadas en el [lienzo de pantallas](https://claude.ai/artifact/Via47LukVMbvh5UWWse9V8), página "Profesionales".
+
+#### P4 · Pacientes — `/pro/pacientes`
+
+- Buscador, **Paciente nuevo** y dos grupos: **Vienen hoy**, por hora, y **Los demás**, por nombre. La fila es la de P2.
+- **Ficha:** nombre completo y edad; **Llamar a Lucía, su mamá** y **Escribirle por WhatsApp**; **Agendar un turno**, que abre P2 con el paciente elegido; turno fijo y próximas fechas; y los datos, con el motivo de derivación (D-16) y "Corregir datos".
+
+#### P5 · Bloquear — `/pro/bloquear`
+
+- Tres opciones: **Un rato**, **Un día entero**, **Vacaciones**. Según cuál, pide día y horas, solo el día, o dos fechas.
+- Motivo opcional, con "No pongas datos de pacientes."
+- **Si hay turnos adentro**, una segunda pantalla los lista y pregunta qué hacer. La opción principal es **Bloquear y dejar los turnos**. Separada, **Bloquear y cancelar los 2 turnos**, que avisa que no se les cobra. Volver no bloquea nada.
+- Abajo, "Lo que ya bloqueaste", con **Quitar**, y el acceso a **Mis horarios de atención** (P7).
+
+#### P6 · Mi semana — `/pro/semana`
+
+- Encabezado coral como P1, con flechas de semana y "Ver el día".
+- Siete filas, de lunes a domingo: "6 pacientes · 3 horarios libres". Suman "1 solicitud" o los bloqueados si hay. Hoy va con borde coral. Los días sin atención, en gris, también se tocan: P1 permite agendar igual.
+
+#### P7 · Mis horarios — `/pro/horarios`
+
+- Una tarjeta por día con sus franjas. Cada una dice **Se ofrece en la web** o **Solo para mí**, con ícono y texto.
+- Tocar una franja abre una hoja con desde, hasta, dónde se ve y, separado, "Dejar de atender en este horario".
+- Debajo: atiende feriados, edades y WhatsApp para pacientes.
+- Guardar no toca los turnos agendados. Si alguno queda afuera, se listan.
+- **Cerrar sesión** está al final: `/pro` no tiene otro lugar para eso.
+- Sin `canEditAvailability`, las franjas se ven sin lápiz ni "Agregar", con "Para cambiarlos, hablá con la administración."
+
+#### P8 · Solicitudes — `/pro/solicitudes`
+
+- Una tarjeta por solicitud, la más próxima primero: paciente, edad, fecha, hora, sesión o entrevista, y hasta cuándo se puede responder.
+- **Aceptar turno** en un toque. En su lugar queda "Turno aceptado" con **Avisarle por WhatsApp**.
+- **Rechazar** confirma, con un motivo opcional que la familia lee. **Ver datos** abre P3, donde está el motivo de derivación: en esta lista no se muestra.
+- Aparte, **Feriados a confirmar**, con otras palabras: "Va a venir" y "No va a venir". Estos no vencen.
+- Vacío: "No tenés solicitudes sin responder."
 
 ---
 
@@ -362,21 +426,63 @@ Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especia
 
 **Datos:** `GET /admin/dashboard?date=`, se refresca cada 60 s.
 
-### Sin boceto
+### Diseñadas después del boceto (A2 a A12)
 
-| Código | Pantalla | Contenido |
-|---|---|---|
-| **A2** | `/admin/agenda` | Vista de día: una columna por profesional, con la hora a la izquierda. Vista de semana: una profesional. Tocar un hueco crea un turno con esos datos |
-| **A3** | `/admin/turnos` | Tabla paginada con filtros por profesional, especialidad, estado, fechas y "A abonar", guardados en la URL. Formulario de turno nuevo: paciente, profesional, horarios libres, sala, repetir |
-| **A4** | `/admin/pacientes` | Búsqueda por nombre o teléfono. Ficha con contacto, responsable, cuenta vinculada e historial de turnos. Obra social, DNI y motivo de derivación, solo en la ficha. Aviso de posible duplicado al cargar mismo DNI, o mismo nombre y fecha de nacimiento |
-| **A5** | `/admin/profesionales` | Alta con invitación por correo, especialidades, sala habitual, duración, edades que atiende, feriados, obra social, permiso para editar horarios. Grilla semanal de horarios. Desactivar muestra los turnos futuros y obliga a decidir qué hacer con ellos |
-| **A6** | `/admin/especialidades` | Nombre, descripción, duración mínima y máxima, duración de la entrevista, activa |
-| **A7** | `/admin/salas` | Alta, edición, activa, ocupación del día |
-| **A8** | `/admin/estadisticas` | Fuera del MVP (D-09). No figura en el menú; la ruta queda reservada |
-| **A9** | `/admin/usuarios` | Correo, rol, último ingreso, activo. Invitar y reenviar invitación. Nadie puede quitarse a sí mismo el rol ADMIN |
-| **A10** | `/admin/configuracion` | Políticas R2, R3, R4, R7, R8 y R14 con su explicación en palabras, feriados |
-| **A11** | `/admin/auditoria` | Quién, qué, cuándo, antes y después. Filtros por entidad y fecha |
-| **A12** | `/admin/talleres` | Alta y edición de talleres y cursos. Borrador hasta que se publica |
+Dibujadas en el [lienzo de pantallas](https://claude.ai/artifact/Via47LukVMbvh5UWWse9V8), página "Administración". Comparten la estructura de A1: título y acción principal arriba, filtros guardados en la URL y tabla. Lo corto se crea y edita en un **panel lateral** sobre la tabla; pacientes y profesionales tienen página propia.
+
+#### A2 · Agendas — `/admin/agenda`
+
+- **Día:** una columna por profesional que atiende, con las que no atienden nombradas abajo. **Semana:** una profesional, elegida en un desplegable.
+- El fondo gris es fuera del horario de atención. Cada turno dice hora y tipo en palabras: fijo, por la web, turno único, pendiente, vino, no vino. Los colores son los de P1.
+- Un hueco libre muestra "+ Nuevo turno" y abre A3 con profesional, día y hora. Con más de cinco columnas se desplaza a lo ancho.
+
+#### A3 · Turnos — `/admin/turnos`
+
+- Dos pestañas: **Turnos** y **Turnos fijos** (E4.5-06). La segunda avisa arriba las fechas que chocaron.
+- La columna "A abonar" dice por qué: "Sí, faltó" o "Sí, canceló tarde". La fila abre el mismo panel que en A1.
+- **Nuevo turno:** paciente, profesional, día, horarios, tipo, duración, sala y repetición. Si el paciente **ya tiene un turno ese día, avisa** y deja seguir. Si se repite, dice cuántas fechas se crean, hasta cuándo y cuáles no.
+- "Usar otro horario" permite agendar fuera de la atención.
+
+#### A4 · Pacientes — `/admin/pacientes`
+
+- Tabla: edad, contacto, cuenta web, próximo turno y sesiones a abonar. Obra social, DNI y motivo, solo en la ficha.
+- **Ficha:** contacto y datos a la izquierda; lo que debe, el turno fijo y el historial a la derecha.
+- **Registrar:** si coincide el DNI, o el nombre y el nacimiento, avisa "Puede que ya esté cargado", dice en qué coincide y enlaza a esa ficha. "Registrar igual" sigue disponible.
+
+#### A5 · Profesionales — `/admin/profesionales`
+
+- Tabla con días, edades y estado. "Invitación enviada" suma **Reenviar**.
+- **Ficha:** datos y grilla semanal. Cada franja dice "En la web" o "Solo agenda". Si un cambio deja turnos afuera, los nombra antes de guardar.
+- **Desactivar** es una pantalla propia (R12): una fila por turno o serie, con "Pasar a…" o "Cancelar", y el resultado al lado ("Horario libre", "No atiende su edad"). El botón se habilita cuando no queda nada por resolver.
+
+#### A6 · Especialidades — `/admin/especialidades`
+
+- Tabla y panel lateral: nombre, descripción, sesión mínima y máxima, entrevista, activa. Si una profesional quedaría fuera del rango, lo dice con su nombre.
+
+#### A7 · Salas — `/admin/salas`
+
+- Una fila por sala, con el día en una línea de tiempo: ocupada, con la profesional, o libre. Una sala con turnos por delante no se desactiva.
+
+#### A8 · Estadísticas — `/admin/estadisticas`
+
+Fuera del MVP (D-09). No se diseñó, no figura en el menú y la ruta queda reservada.
+
+#### A9 · Usuarios y permisos — `/admin/usuarios`
+
+- Tabla: nombre y correo, rol, último ingreso, estado. **Invitar usuario** y **Reenviar**. En la fila propia, "No podés quitarte el rol" ocupa el lugar de la acción.
+
+#### A10 · Configuración — `/admin/configuracion`
+
+- Cada política con su efecto en palabras, que cambia con el valor: "Un paciente puede pedir turno hasta 48 horas antes." Agrupadas en reservas, cancelaciones y turnos fijos.
+- Una combinación inválida explica por qué y qué valor sirve. A la derecha, los feriados.
+
+#### A11 · Auditoría — `/admin/auditoria`
+
+- Cuándo, quién, qué hizo y el cambio, con antes y después. Los nombres de campos y estados van en castellano. Si cambió el motivo de derivación, dice solo que cambió.
+
+#### A12 · Talleres — `/admin/talleres`
+
+- Tabla con estado: Borrador, Publicado o Terminado. El panel lateral tiene los campos de W10 y dos botones: **Guardar borrador** y **Publicar**.
 
 ---
 
@@ -467,6 +573,18 @@ Con `repeat` en `WEEKLY` o `BIWEEKLY`, responde 201 con el resultado de la serie
 ```
 
 En pantalla: "Se agendaron 11 de 12 fechas. El martes 2/2 ya estaba ocupado. El martes 9/2 es feriado: confirmalo con el paciente." Si la profesional no atiende feriados, esa fecha va en `skipped` con `HOLIDAY`.
+
+### Lo que piden las pantallas nuevas y la API todavía no prevé
+
+| Pantalla | Falta |
+|---|---|
+| P4 | `GET` y `PATCH /pro/patients/:id`, para la ficha y "Corregir datos" |
+| P5 | Que `POST /pro/exceptions` devuelva los turnos que quedan adentro, y poder cancelarlos en el mismo pedido |
+| P7 | Editar el perfil propio: feriados, edades y WhatsApp. Hoy solo está `PUT /pro/availability-rules` |
+| W7 | Conservar el horario elegido al volver desde el correo de verificación. Reenviarlo ya funciona: es repetir `POST /auth/register` |
+| W8 | Editar la cuenta y cambiar la contraseña con sesión. `PATCH /me/patients/:id` tiene que incluir la obra social |
+| A3 | Saber si el paciente ya tiene un turno ese día, y simular una serie antes de guardarla |
+| A5 | Que `POST /admin/professionals/:id/deactivate` reciba qué hacer con cada turno |
 
 ### Qué hace la pantalla con cada error
 
