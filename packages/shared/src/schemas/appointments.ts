@@ -78,6 +78,9 @@ export const rescheduleAppointmentSchema = z.object({
 });
 export type RescheduleAppointmentInput = z.input<typeof rescheduleAppointmentSchema>;
 
-/** POST /pro/recurrences/:id/end: se cancelan las instancias desde `fromDate`, inclusive. */
+/**
+ * POST /pro/recurrences/:id/end: se cancelan las instancias desde `fromDate`, inclusive.
+ * El turno del día se mantiene: la app manda el día siguiente al del turno abierto.
+ */
 export const endSeriesSchema = z.object({ fromDate: localDateSchema });
 export type EndSeriesInput = z.infer<typeof endSeriesSchema>;

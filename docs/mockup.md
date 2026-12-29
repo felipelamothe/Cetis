@@ -118,7 +118,7 @@ Español rioplatense, de vos, cálido y corto. La persona lee qué pasó y qué 
 
 | Situación | Texto |
 |---|---|
-| Botón de reserva | "Confirmar reserva" |
+| Botones de reserva | Paso 2: "Continuar". Paso 3: "Enviar solicitud" |
 | Reserva web enviada | "¡Solicitud enviada! Te avisamos cuando la profesional la confirme." |
 | Reserva aceptada, para el paciente | "Tu turno está confirmado." |
 | Solicitud vencida, para el paciente | "La profesional no llegó a confirmar este turno, así que se canceló. No tenés que abonar nada. Elegí otro horario." |
@@ -181,19 +181,19 @@ Detalles: si los días no son consecutivos, se listan ("Lun, mié y vie"). Si lo
 - Tarjeta con la profesional: "Terapia ocupacional · 45 min · Presencial".
 - Mes y flechas de semana anterior y siguiente. Cinco días por fila; el elegido, en coral fuerte.
 - **Horarios disponibles**, grilla de tres columnas: disponible (blanco con borde), elegido (coral fuerte), ocupado (gris, tachado y deshabilitado). Leyenda debajo.
-- Barra inferior fija: "Turno elegido: **Jueves 17 de diciembre · 10:00 hs**" y botón **Confirmar reserva**.
+- Barra inferior fija: "Turno elegido: **Jueves 17 de diciembre · 10:00 hs**" y botón **Continuar**.
 
 Comportamiento:
 
 - Abre en la semana del próximo horario disponible, no en la actual si está completa.
 - Un sábado se muestra solo si la profesional atiende ese día.
 - Los horarios son un `radiogroup`: se recorren con flechas y anuncian "10:00, disponible".
-- Sin sesión, al confirmar va a `/login` y vuelve con el horario elegido.
-- Con **409**, avisa, refresca y conserva el día.
+- Sin sesión, al continuar va a `/login` y vuelve con el horario elegido.
+- Con **409** al enviar, avisa, vuelve al paso 2 con los horarios actualizados y conserva el día.
 - El paso 3 avisa la política de cancelación y que falta la confirmación de la profesional.
 - Si al paciente le faltan datos (R17), se piden ahí mismo sin perder el horario elegido.
 
-**Los tres pasos.** 1: especialidad y profesional (W1, W5, W2). 2: fecha y horario (W3). 3: **¿Para quién es el turno?**, con el paciente, la modalidad si hay más de una, y el resumen. El boceto pone "Confirmar reserva" en el paso 2; ver D-01 en el [backlog](backlog.md#decisiones-pendientes).
+**Los tres pasos.** 1: especialidad y profesional (W1, W5, W2). 2: fecha y horario (W3). 3: **¿Para quién es el turno?**, con el paciente, la modalidad si hay más de una, el resumen y el botón **Enviar solicitud**. El boceto pone "Confirmar reserva" en el paso 2; se reemplaza por "Continuar" (D-01).
 
 **Datos:** `GET /professionals/:id/availability` · `GET /me/patients` · `POST /me/appointments`
 
@@ -303,7 +303,7 @@ Comportamiento:
 - **Cambiar día u horario** en un turno fijo pregunta primero: "¿Solo esta vez o de acá en adelante?".
 - Confirmaciones:
   - "¿Cancelar el turno de Felipe del martes 15? Los demás martes siguen igual." → **Sí, cancelar este** / Volver
-  - "Felipe no va a venir más los martes a las 14:00. Se cancelan 11 turnos." → **Sí, dejar de repetir** / Volver
+  - "Felipe no va a venir más los martes a las 14:00. El turno de hoy se mantiene y se cancelan los 11 siguientes." → **Sí, dejar de repetir** / Volver
 - Si el paciente no tiene correo: "No tiene correo cargado: avisale por WhatsApp."
 
 **Datos:** `GET /pro/appointments/:id` · `POST …/confirm` · `…/reject` · `…/attendance` · `…/cancel` · `…/reschedule` · `POST /pro/recurrences/:id/end`
@@ -324,7 +324,7 @@ Comportamiento:
 
 Pensado para escritorio, usable en tablet: por debajo de 1024 px el menú lateral pasa a una fila superior.
 
-Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especialidades · Salas · Talleres · Estadísticas · Usuarios y permisos · Configuración · Auditoría**. Especialidades, Configuración y Auditoría no están en el boceto, pero el documento técnico las pide; Talleres lo pidió el centro. Lo usa solo ADMIN: en el centro no hay recepción. Si además atiende, el menú suma un acceso a su agenda (`/pro`).
+Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especialidades · Salas · Talleres · Usuarios y permisos · Configuración · Auditoría**. Especialidades, Configuración y Auditoría no están en el boceto, pero el documento técnico las pide; Talleres lo pidió el centro. Estadísticas sí está en el boceto, pero queda para después del MVP (D-09). Lo usa solo ADMIN: en el centro no hay recepción. Si además atiende, el menú suma un acceso a su agenda (`/pro`).
 
 ### A1 · Dashboard — `/admin`
 
@@ -335,7 +335,7 @@ Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especia
   |---|---|---|---|
   | Turnos del día | 42 | "18 ya atendidos" | Turnos de hoy no cancelados; `ATTENDED` |
   | Próximos 7 días | 186 | "en 16 profesionales" | De mañana a 7 días, no cancelados; profesionales distintas |
-  | Cancelados hoy | 3 | "2 reasignados" | Turnos **de hoy** cancelados; los que tienen `rescheduledTo` |
+  | Cancelados hoy | 3 | "2 reprogramados" (el boceto dice "reasignados") | Turnos **de hoy** cancelados; de esos, los que ya tienen nueva fecha (`rescheduledTo`) |
   | Ausentes hoy | 2 | "sin aviso previo" | Turnos de hoy `ABSENT` |
   | Ocupación | 78 % | Barra | Minutos con turno ÷ minutos ofrecidos hoy (horarios de atención menos bloqueos) |
 
@@ -368,7 +368,7 @@ Menú: **Dashboard · Agendas · Turnos · Pacientes · Profesionales · Especia
 | **A5** | `/admin/profesionales` | Alta con invitación por correo, especialidades, sala habitual, duración, edades que atiende, feriados, obra social, permiso para editar horarios. Grilla semanal de horarios. Desactivar muestra los turnos futuros y obliga a decidir qué hacer con ellos |
 | **A6** | `/admin/especialidades` | Nombre, descripción, duración mínima y máxima, duración de la entrevista, activa |
 | **A7** | `/admin/salas` | Alta, edición, activa, ocupación del día |
-| **A8** | `/admin/estadisticas` | Figura en el menú del boceto, pero los reportes avanzados están fuera del MVP. Ver D-09 |
+| **A8** | `/admin/estadisticas` | Fuera del MVP (D-09). No figura en el menú; la ruta queda reservada |
 | **A9** | `/admin/usuarios` | Correo, rol, último ingreso, activo. Invitar y reenviar invitación. Nadie puede quitarse a sí mismo el rol ADMIN |
 | **A10** | `/admin/configuracion` | Políticas R2, R3, R4, R7, R8 y R14 con su explicación en palabras, feriados |
 | **A11** | `/admin/auditoria` | Quién, qué, cuándo, antes y después. Filtros por entidad y fecha |
@@ -492,7 +492,7 @@ Los datos de ejemplo se contradicen en algunos puntos. Conviene corregirlos ante
 | "Lic. Alejandra Gonzalez" y "Gonzales", con iniciales **MS** | El nombre varía y las iniciales son de Martina Sosa | "Gonzalez", iniciales AG |
 | W3: "Psicología"; W2 y W4: "Terapista Ocupacional" | Especialidades distintas para la misma persona | Terapia ocupacional |
 | W2: atiende "Lun–Jue, 9 a 17"; W3: ofrece viernes, 17:00 y 18:00 | Horarios fuera de su atención | El último es a las 16:00 |
-| W3: "Confirmar reserva" en el paso 2 de 3 | Falta el paso 3 | D-01 |
+| W3: "Confirmar reserva" en el paso 2 de 3 | Falta el paso 3 | Paso 2: "Continuar". El 3 elige paciente, muestra el resumen y envía la solicitud (D-01) |
 | W2: "Cancelación **sin cargo** hasta 24 hs antes" | Correcto: el centro confirmó que después se abona (D-08) | "Cancelación sin cargo hasta 24 hs antes. Después, la sesión se abona" |
 | W1: campana · W2: corazón | No hay notificaciones en la app ni favoritos en el alcance | No se incluyen en el MVP |
 | Todas: Sala 1 a Sala 4 y cuatro especialidades | El centro tiene cinco salas, con nombre de área, y seis especialidades | Los datos reales están en el seed |

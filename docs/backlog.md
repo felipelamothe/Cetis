@@ -23,22 +23,31 @@ Etapas 1 a 7 del documento técnico, con el detalle puesto en el MVP (etapa 4).
 
 ## Decisiones cerradas
 
-Respuestas del centro al relevamiento de diciembre de 2026. Ya están en el modelo de datos, las políticas y los contratos, salvo lo que se indica.
+Respuestas al relevamiento de diciembre de 2026 y a las dudas que dejó. Ya están en el modelo de datos, las políticas y los contratos, salvo lo que se indica.
 
 | # | Tema | Qué respondió el centro | Cómo quedó |
 |---|---|---|---|
+| D-01 | Pasos de la reserva web | 1: especialidad y profesional. 2: fecha y horario. 3: para quién es, resumen y envío | El paso 2 dice "Continuar"; la solicitud se envía recién en el 3. Pantalla en E4.6-04 |
 | D-02 | Aprobación de reservas | Aparece pendiente y la profesional la acepta o no | Toda reserva web nace en `PENDING` y ocupa el horario (R14). Pantallas en E4.4-08 |
 | D-03 | Feriados | Se atienden según la profesional. Si un turno fijo cae en feriado, se habla con el paciente | `Professional.worksHolidays` (R13). La fecha se crea en `PENDING`, "a confirmar" |
 | D-04 | Duración | Fonoaudiología 30 a 45 min. TO 45, con entrevista de 1 h. El resto, 45 a 60 | Rango por especialidad; cada profesional elige su duración y cada cuánto empieza un horario. Se puede ajustar por turno |
 | D-05 | Límite de turnos | No hay | `booking.maxUpcomingPerPatient` sin valor (R7) |
 | D-06 | Paciente nuevo | Puede reservar online si completa sus datos. Hay primeras entrevistas, virtuales | R17 y `AppointmentKind.INTERVIEW` |
+| D-07 | Ventana del recordatorio | Se amplía: de 20 a 24 h antes | Si el sistema se cae hasta unas 4 horas, los recordatorios atrasados salen al volver. Tarea en E4.7-03 |
 | D-08 | Cancelación tardía y faltas | Con menos de 24 h se abona. Si falta, también | `Appointment.chargeReason` (R15). Registra que se debe; no cobra |
+| D-09 | Estadísticas | Todavía no | Fuera del MVP. Se quitó del menú ✅ |
 | D-10 | Datos del paciente | Motivo de derivación, nacimiento, DNI, obra social, nombre y apellido, y adulto referente si es menor | Obligatorios en la web (R17), opcionales en el alta rápida. **Falta la validación legal, E1-05** |
+| D-11 | Dejar de repetir un turno | El turno del día se mantiene; deja de repetirse desde la semana siguiente | La serie termina en la fecha del turno abierto. Pantalla en E4.5-05 |
+| D-12 | "Reasignados" en el dashboard | Se llama "Reprogramados": cancelados de hoy que ya tienen nueva fecha | Turnos de hoy cancelados con `rescheduledTo`. Pantalla en E4.8-01 |
 | D-13 | Anticipación para reservar | Como máximo 48 h antes. No se puede sacar turno para el mismo día | `booking.minLeadMinutes` en 48 h (R2) |
-| D-14 | Solicitud sin respuesta | Se da por cancelada. No se abona | Se cancela sola con `EXPIRED` y libera el horario (R14). Tarea en E4.3-10; el plazo exacto es D-19 |
+| D-14 | Solicitud sin respuesta | Se da por cancelada. No se abona | Se cancela sola con `EXPIRED` y libera el horario (R14). Tarea en E4.3-10; el plazo es D-19 |
 | D-15 | WhatsApp | Alcanza con un botón que abre WhatsApp con el turno | `whatsappUrl()` y `appointmentMessage()` ✅. Botones en E4.7-05 |
 | D-16 | Quién ve el motivo de derivación | Las profesionales y el admin | La profesional, el de sus pacientes; ADMIN, todos |
 | D-17 | Dos profesionales en una sala | No, una sola por sala | Ya lo garantiza `appointment_no_overlap_room` ✅ |
+| D-18 | Reprogramar con menos de 24 h | No genera cargo, porque lo hace la profesional. Si el paciente cancela tarde sin reprogramar, se abona | El turno original se cancela sin `chargeReason`; la cancelación tardía sigue igual (R15). Endpoint en E4.3-03 |
+| D-19 | Cuándo vence una solicitud sin respuesta | 24 h antes del turno | `booking.requestExpiryHours` en 24 ✅ (R14) |
+| D-20 | A qué WhatsApp escribe el paciente | Al de cada profesional, que lo carga ella misma | `Professional.contactPhone`, editable en `/pro/horarios`. Lo ven solo sus pacientes, no el perfil público |
+| D-21 | Quién ve las agendas de las demás | Cada profesional ve solo la suya. Todas, únicamente quien tiene el panel | `/admin` exige rol ADMIN. Una profesional puede ser también ADMIN |
 
 Además:
 
@@ -57,19 +66,7 @@ Además:
 
 ## Decisiones pendientes
 
-Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. Conviene cerrarlas antes del bloque indicado.
-
-| # | Pregunta | Por defecto | Quién | Antes de |
-|---|---|---|---|---|
-| D-01 | El boceto pone "Confirmar reserva" en el paso 2 de 3. ¿Cuál es el paso 3? | Paso 2 dice "Continuar"; el 3 elige paciente, muestra el resumen y envía la solicitud | Diseño | E4.6 |
-| D-07 | ¿Ampliar la ventana del recordatorio para recuperar los atrasados? | Ventana del documento: 23 h 45 a 24 h. **Recomendado: 20 h a 24 h** | Desarrollo | E4.7 |
-| D-09 | ¿Estadísticas entra en el MVP? Está en el boceto, pero los reportes están fuera de alcance | No. El ítem del menú se oculta al lanzar | Centro | E4.8 |
-| D-11 | Al "dejar de repetir", ¿el turno de hoy se mantiene? | Sí. La serie termina desde la semana siguiente | Centro | E4.5 |
-| D-12 | Qué dato es "reasignados" en el dashboard | Cancelados que se reprogramaron | Centro | E4.8 |
-| D-18 | Reprogramar con menos de 24 h, ¿se abona? | No genera cargo, y lo hace la profesional | Centro | E4.3 |
-| D-19 | ¿Con cuánta anticipación se cancela una solicitud sin respuesta? | 24 h antes del turno (`booking.requestExpiryHours`): el paciente se entera el día anterior | Centro | E4.3 |
-| D-20 | ¿A qué WhatsApp escribe el paciente: al de cada profesional o a uno del centro? | Al de cada profesional, si lo carga. Lo ven solo sus pacientes | Centro | E4.7 |
-| D-21 | ¿Las profesionales ven las agendas de las demás o el panel completo? | No: cada una maneja lo suyo, y el panel es de ADMIN. Una profesional puede ser también ADMIN | Centro | E4.8 |
+No queda ninguna abierta. Lo que falta para avanzar son datos y trámites: ver [lo que quedó sin responder](#etapa-1--relevamiento) y E1-05.
 
 ---
 
@@ -99,7 +96,7 @@ Cada una tiene un valor por defecto, así que **ninguna frena el desarrollo**. C
 | E2-02 ⬜ | Diseñar las pantallas sin boceto | W5 a W10, P4 a P8 y A2 a A12 tienen diseño o referencia acordada |
 | E2-03 ⬜ | Prueba de usabilidad con una o dos profesionales | Sin ayuda: agendan a un paciente fijo, marcan asistencia y cancelan una semana |
 | E2-04 ⬜ | Isotipo en SVG | Reemplaza los íconos provisorios de `apps/web/public/icons` y `app/icon.png` |
-| E2-05 🟡 | Cerrar modelo y contratos | Schema y contratos ✅, ajustados a las respuestas de E1. Queda abierto lo de D-18 a D-21 |
+| E2-05 ✅ | Cerrar modelo y contratos | Schema y contratos, ajustados a las [decisiones cerradas](#decisiones-cerradas) |
 
 ---
 
@@ -233,6 +230,7 @@ Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda p
 - [ ] La profesional y ADMIN pueden agendar sin las restricciones de edad, datos y anticipación.
 - [ ] Reprogramar a un horario ocupado deja el turno original intacto.
 - [ ] Reprogramar de 14:00 a 14:30 no choca consigo mismo.
+- [ ] Reprogramar con menos de 24 h no genera cargo, aunque lo haya pedido el paciente (D-18).
 - [ ] Marcar asistencia un minuto antes del inicio responde `ATTENDANCE_TOO_EARLY`.
 - [ ] Reabrir un turno cancelado solo lo hace ADMIN, y falla si el horario se ocupó.
 - [ ] Cada alta, cancelación, reprogramación y asistencia deja un `AuditLog` con autor y campos cambiados, en la misma transacción.
@@ -287,7 +285,7 @@ Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda p
 - [ ] Una instancia cancelada no reaparece al día siguiente.
 - [ ] Una serie quincenal conserva sus semanas después de extenderse.
 - [ ] "De acá en adelante" no modifica turnos pasados ni asistencias.
-- [ ] "Dejar de repetir" cancela los futuros y conserva el historial.
+- [ ] "Dejar de repetir" mantiene el turno del día, cancela los siguientes y conserva el historial (D-11).
 - [ ] Si el cron no corre durante una semana, al volver completa lo que faltaba.
 
 ### E4.6 · Web de pacientes
@@ -307,6 +305,7 @@ Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda p
 | E4.6-09 | Reservo una primera entrevista, virtual o presencial | W2, W3 | S |
 
 - [ ] Reservar por primera vez, con registro incluido, lleva menos de tres minutos en un celular.
+- [ ] Elegir horario no envía nada: la solicitud sale en el paso 3, después de elegir para quién es y ver el resumen (D-01).
 - [ ] Al enviar, queda claro que falta la confirmación de la profesional. No dice "reservado".
 - [ ] Sin los datos que pide el centro no se puede reservar. Si es menor, pide un adulto referente (R17).
 - [ ] Las profesionales que no atienden la edad del paciente se distinguen antes de elegir horario.
@@ -333,6 +332,7 @@ Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda p
 
 - [ ] Con el servidor de correo caído, la reserva funciona y el correo sale al volver.
 - [ ] Cada turno recibe un solo recordatorio, aunque el cron corra dos veces o en dos servidores.
+- [ ] Si el sistema estuvo caído tres horas, los recordatorios de ese lapso salen al volver (D-07).
 - [ ] Un turno cancelado o sin aceptar no recibe recordatorio.
 - [ ] Una reserva web avisa a la profesional al crearse, y al paciente cuando se acepta o se rechaza.
 - [ ] El mensaje de WhatsApp no menciona la especialidad, la sala ni el motivo de derivación. Los nombres de las salas son los de las áreas: tampoco van en el asunto del correo ni en el calendario.
@@ -354,7 +354,7 @@ Cada criterio tiene su test en `apps/api/test/integration/auth.spec.ts`. Queda p
 | E4.8-03 | Veo las agendas de todas las profesionales | A2 | L |
 | E4.8-04 | Busco, creo y modifico turnos | A3 | M |
 | E4.8-05 | Gestiono pacientes y veo su historial | A4 | M |
-| E4.8-06 | Estadísticas, si D-09 lo confirma | A8 | M |
+| E4.8-06 | Estadísticas. **Fuera del MVP** (D-09) | A8 | M |
 
 - [ ] Los turnos por especialidad suman el total del día.
 - [ ] "Hoy" es el día del centro: a las 22:00 no aparecen los turnos de mañana.
@@ -428,7 +428,7 @@ Fuera de alcance hoy. El orden es una propuesta según lo que aportaría al cent
 1. **WhatsApp automático** para confirmaciones y recordatorios. Hoy alcanza con el botón (D-15). Necesita un número dedicado y la API de WhatsApp Business, que tiene costo. `NotificationChannel` ya lo contempla.
 2. **Lista de espera** para cubrir cancelaciones.
 3. **Notificaciones push** en la PWA.
-4. **Reportes** de asistencia, ocupación y cancelaciones.
+4. **Estadísticas y reportes** de asistencia, ocupación y cancelaciones (E4.8-06).
 5. **Google Calendar** de la profesional.
 6. **Pagos online** de sesiones virtuales y primeras entrevistas, con un apartado por profesional. El centro confirmó interés. `chargeReason` ya registra lo que se debe.
 7. **App nativa** con React Native y Expo, sobre la misma API.

@@ -149,7 +149,7 @@ El árbol completo, con lo que existe y lo previsto, está en [architecture.md](
 
 | Documento | Para qué |
 |---|---|
-| [docs/backlog.md](docs/backlog.md) | Qué sigue, con criterios de aceptación, decisiones cerradas y pendientes |
+| [docs/backlog.md](docs/backlog.md) | Qué sigue, con criterios de aceptación y decisiones cerradas |
 | [docs/architecture.md](docs/architecture.md) | Módulos, reglas R1–R18, disponibilidad, turnos fijos, API, seguridad |
 | [docs/database.md](docs/database.md) | Schema, constraints, migraciones, seed |
 | [docs/mockup.md](docs/mockup.md) | Cada pantalla, design tokens, textos, contratos |
