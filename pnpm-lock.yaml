@@ -202,8 +202,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/nunito':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@hookform/resolvers':
         specifier: ^7.0.29
         version: 7.0.29(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7)
@@ -689,8 +689,8 @@ packages:
   '@fontsource-variable/baloo-2@5.3.1':
     resolution: {integrity: sha512-Hb/tOhwssg0B8uYDTqnqHDcLrOukyTsCDQJMwroGfKg55OnelriNvXiokHxwuru9HELliwkSUPwLshjLY+EosQ==}
 
-  '@fontsource-variable/nunito@5.3.1':
-    resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
+  '@fontsource-variable/nunito@6.0.0':
+    resolution: {integrity: sha512-qByJzvwLcMfSxFI0w32xCHpchUTwcvzn2eKBpR7zz33fpDF6VX828xUqrl7JS0dA+IOEKbXHlmZM9Rszb5kpkg==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -6297,7 +6297,7 @@ snapshots:
 
   '@fontsource-variable/baloo-2@5.3.1': {}
 
-  '@fontsource-variable/nunito@5.3.1': {}
+  '@fontsource-variable/nunito@6.0.0': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:
