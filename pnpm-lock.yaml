@@ -199,8 +199,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@fontsource-variable/baloo-2':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/nunito':
         specifier: ^6.0.0
         version: 6.0.0
@@ -686,8 +686,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@fontsource-variable/baloo-2@5.3.1':
-    resolution: {integrity: sha512-Hb/tOhwssg0B8uYDTqnqHDcLrOukyTsCDQJMwroGfKg55OnelriNvXiokHxwuru9HELliwkSUPwLshjLY+EosQ==}
+  '@fontsource-variable/baloo-2@6.0.0':
+    resolution: {integrity: sha512-3vTcB9foMkdmWN2y+18sLFV8sXT+vo0yiRoHXePj6pT38UpV3Gfu124pyO2aXt3qSnGU/htZfQpmjtTv1LDlPQ==}
 
   '@fontsource-variable/nunito@6.0.0':
     resolution: {integrity: sha512-qByJzvwLcMfSxFI0w32xCHpchUTwcvzn2eKBpR7zz33fpDF6VX828xUqrl7JS0dA+IOEKbXHlmZM9Rszb5kpkg==}
@@ -6295,7 +6295,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@fontsource-variable/baloo-2@5.3.1': {}
+  '@fontsource-variable/baloo-2@6.0.0': {}
 
   '@fontsource-variable/nunito@6.0.0': {}
 
